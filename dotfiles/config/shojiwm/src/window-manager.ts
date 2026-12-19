@@ -144,6 +144,24 @@ export const WINDOW_STATE_SNAP_ZONE = createWindowState<SnapZone | null>(
     default: null,
   },
 );
+export const WINDOW_STATE_VISUAL_ZOOM = createWindowState<number>(
+  "visualZoom",
+  {
+    default: 1,
+  },
+);
+export const WINDOW_STATE_VISUAL_OFFSET_X = createWindowState<number>(
+  "visualOffsetX",
+  {
+    default: 0,
+  },
+);
+export const WINDOW_STATE_VISUAL_OFFSET_Y = createWindowState<number>(
+  "visualOffsetY",
+  {
+    default: 0,
+  },
+);
 export const WINDOW_STATE_SNAP_MONITOR = createWindowState<string | null>(
   "snapMonitor",
   {
@@ -176,6 +194,9 @@ const WORKSPACE_KINETIC_SCROLL_TIME_CONSTANT_MS = 360;
 const WORKSPACE_KINETIC_SCROLL_FALLBACK_REFRESH_RATE = 120;
 const TILE_DRAG_WORKSPACE_EDGE_PX = 80;
 const TILE_DRAG_WORKSPACE_SWITCH_INTERVAL_MS = 420;
+const DRAG_HORIZONTAL_EDGE_PX = 6;
+const DRAG_HORIZONTAL_DWELL_MS = 260;
+const DRAG_HORIZONTAL_SWITCH_INTERVAL_MS = 520;
 const TILE_GAP = 12;
 const TILE_MARGIN = 12;
 const TILE_WIDTH_RATIO = 0.5;
@@ -579,16 +600,21 @@ export class HybridWindowManager {
     window: WaylandWindow;
     workspace: Workspace;
     lastWorkspaceSwitchAt: number;
+    horizontalEdgeDir: -1 | 0 | 1;
+    horizontalEdgeEnteredAt: number;
     source: WindowMoveEvent["source"];
   } | null = null;
   private floatingDrag: {
     window: WaylandWindow;
     workspace: Workspace;
     lastWorkspaceSwitchAt: number;
+    horizontalEdgeDir: -1 | 0 | 1;
+    horizontalEdgeEnteredAt: number;
     source: WindowMoveEvent["source"];
     // Native move events keep the tile's size until this grab ends.
     restoreSize?: { width: number; height: number };
   } | null = null;
+  private dragEdgeSwitchTimer: ReturnType<typeof setTimeout> | null = null;
   private maximizedMoveDrag: {
     windowId: string;
     width: number;
@@ -1568,6 +1594,7 @@ export class HybridWindowManager {
     }
     if (this.floatingSnap?.windowId === window.id) this.clearFloatingSnapPreview();
     if (cancelled) {
+      this.clearDragEdgeSwitch();
       this.isGrabbing = false;
       stopDragJelly(window);
       stopMonitorPortals();
@@ -1586,11 +1613,14 @@ export class HybridWindowManager {
       !this.floatingDrag ||
       this.floatingDrag.window.id !== window.id
     ) {
+      this.clearDragEdgeSwitch();
       this.isGrabbing = true;
       this.floatingDrag = {
         window,
         workspace,
-        lastWorkspaceSwitchAt: event.timestamp,
+        lastWorkspaceSwitchAt: 0,
+        horizontalEdgeDir: 0,
+        horizontalEdgeEnteredAt: 0,
         source: event.source,
       };
       if (window.state[WINDOW_STATE_MAXIMIZED]()) {
@@ -1638,13 +1668,13 @@ export class HybridWindowManager {
     }
 
     if (event.phase !== "cancel") {
-      const targetWorkspace = this.workspaceForFloatingDrag(event, drag);
+      const targetWorkspace = this.workspaceForWindowDrag(event, drag);
       if (targetWorkspace !== drag.workspace) {
+        this.clearFloatingSnapPreview();
         drag.workspace.removeFloatingWindow(window);
         drag.workspace.applyLayout();
         if (targetWorkspace.isTiled && targetWorkspace.shouldTile(window)) {
           stopDragJelly(window);
-          this.clearFloatingSnapPreview();
           targetWorkspace.adoptTileDragWindow(window, nextRect);
           drag.workspace = targetWorkspace;
           this.floatingDrag = null;
@@ -1652,7 +1682,9 @@ export class HybridWindowManager {
           this.tileDrag = {
             window,
             workspace: targetWorkspace,
-            lastWorkspaceSwitchAt: event.timestamp,
+            lastWorkspaceSwitchAt: drag.lastWorkspaceSwitchAt,
+            horizontalEdgeDir: drag.horizontalEdgeDir,
+            horizontalEdgeEnteredAt: drag.horizontalEdgeEnteredAt,
             source: event.source,
           };
           this.syncWorkspaceVisibility();
@@ -1690,6 +1722,7 @@ export class HybridWindowManager {
     }
 
     if (event.phase === "end" || event.phase === "cancel") {
+      this.clearDragEdgeSwitch();
       const snapped = this.finishFloatingDragSnap(event, drag.workspace);
       if (!snapped) {
         stopRectAnimation(window, WINDOW_STATE_RECT);
@@ -1712,12 +1745,15 @@ export class HybridWindowManager {
       !this.tileDrag ||
       this.tileDrag.window.id !== window.id
     ) {
+      this.clearDragEdgeSwitch();
       this.isGrabbing = true;
       workspace.beginTileDrag(window, event.currentRect);
       this.tileDrag = {
         window,
         workspace,
-        lastWorkspaceSwitchAt: event.timestamp,
+        lastWorkspaceSwitchAt: 0,
+        horizontalEdgeDir: 0,
+        horizontalEdgeEnteredAt: 0,
         source: event.source,
       };
     }
@@ -1728,6 +1764,7 @@ export class HybridWindowManager {
     }
 
     if (event.phase === "end" || event.phase === "cancel") {
+      this.clearDragEdgeSwitch();
       this.emitSnapPreview(drag.workspace.monitor, null, "tiling");
       drag.workspace.endTileDrag(window, event.phase === "cancel");
       this.tileDrag = null;
@@ -1735,7 +1772,7 @@ export class HybridWindowManager {
       return;
     }
 
-    let targetWorkspace = this.workspaceForTileDrag(event, drag);
+    let targetWorkspace = this.workspaceForWindowDrag(event, drag);
     if (targetWorkspace !== drag.workspace) {
       this.emitSnapPreview(drag.workspace.monitor, null, "tiling");
       drag.workspace.removeTileDragWindow(window);
@@ -1750,7 +1787,9 @@ export class HybridWindowManager {
         this.floatingDrag = {
           window,
           workspace: targetWorkspace,
-          lastWorkspaceSwitchAt: event.timestamp,
+          lastWorkspaceSwitchAt: drag.lastWorkspaceSwitchAt,
+          horizontalEdgeDir: drag.horizontalEdgeDir,
+          horizontalEdgeEnteredAt: drag.horizontalEdgeEnteredAt,
           source: event.source,
           restoreSize,
         };
@@ -2136,6 +2175,21 @@ export class HybridWindowManager {
   }
 
   public moveFocusedWindowToWorkspace(direction: -1 | 1) {
+    this.moveFocusedWindowToWorkspaceTarget((currentIndex) =>
+      Math.max(1, currentIndex + direction),
+    );
+  }
+
+  public moveFocusedWindowToWorkspaceIndex(targetIndex: number) {
+    if (!Number.isInteger(targetIndex) || targetIndex < 1) {
+      return;
+    }
+    this.moveFocusedWindowToWorkspaceTarget(() => targetIndex);
+  }
+
+  private moveFocusedWindowToWorkspaceTarget(
+    resolveTarget: (currentIndex: number) => number,
+  ) {
     withManagedWindowOnlySSDRebuildSuppressed(() => {
       this.syncWorkspaces();
 
@@ -2151,7 +2205,7 @@ export class HybridWindowManager {
       }
 
       const fromWorkspace = focused.workspace;
-      const targetIndex = Math.max(1, fromWorkspace.index + direction);
+      const targetIndex = resolveTarget(fromWorkspace.index);
       if (targetIndex === fromWorkspace.index) {
         return;
       }
@@ -2201,10 +2255,265 @@ export class HybridWindowManager {
       if (focused.state[WINDOW_STATE_MAXIMIZED]()) {
         focused.unmaximize();
       } else {
+        this.resetWindowVisualZoom(focused);
         focused.maximize();
       }
       return;
     }
+  }
+
+  /**
+   * Spatial zoom with Super + mouse wheel:
+   * - Scroll down (-1): shrinks open windows on the active workspace toward the
+   *   screen center so they recede and free up space around them for more apps.
+   * - Scroll up (+1): if hovering a window, expands that window toward full
+   *   screen (maximizing once it fills the usable area); over empty space,
+   *   zooms all open windows back out.
+   */
+  public scaleWorkspaceWindows(direction: -1 | 1): boolean {
+    if (this.isGrabbing) {
+      return false;
+    }
+
+    const monitor = this.getCurrentMonitorName();
+    const workspace = Array.from(this.workspaces.values()).find(
+      (ws) => ws.monitor === monitor && ws.isActive(),
+    );
+    if (!workspace) {
+      return false;
+    }
+
+    const usable =
+      COMPOSITOR.layer.usableArea(workspace.monitor) ??
+      this.monitorFullRect(workspace.monitor);
+    const windows = workspace.getWindows().filter(
+      (window) =>
+        !window.state[WINDOW_STATE_MINIMIZED]() &&
+        !window.state[WINDOW_STATE_FULLSCREEN]() &&
+        !window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() &&
+        read(window.isResizable),
+    );
+    if (windows.length === 0) {
+      return false;
+    }
+
+    let switchedToFloating = false;
+    if (workspace.isTiled) {
+      workspace.setTiled(false);
+      this.restoreFloatingFocusStacking(workspace);
+      switchedToFloating = true;
+    }
+
+    const hovered = this.hoveredResizableWindow(workspace, windows);
+    const stepFactor = 1.1;
+    const visualStep = 1.12;
+    const minVisualZoom = 0.32;
+    const screenCenterX = usable.x + usable.width / 2;
+    const screenCenterY = usable.y + usable.height / 2;
+
+    if (direction > 0 && hovered) {
+      if (!hovered.isFocused()) {
+        hovered.focus();
+      }
+      const currentZoom = hovered.state[WINDOW_STATE_VISUAL_ZOOM]();
+      if (currentZoom < 1) {
+        const nextZoom = currentZoom * visualStep >= 0.96 ? 1 : currentZoom * visualStep;
+        this.setWindowVisualZoom(
+          hovered,
+          nextZoom,
+          windows.length > 1 ? screenCenterX : null,
+          windows.length > 1 ? screenCenterY : null,
+        );
+        return switchedToFloating;
+      }
+      if (hovered.state[WINDOW_STATE_MAXIMIZED]()) {
+        return switchedToFloating;
+      }
+
+      const currentRect = hovered.state[WINDOW_STATE_RECT]();
+      const nextRect = this.scaledWindowRect(
+        hovered,
+        currentRect,
+        stepFactor,
+        currentRect.x + currentRect.width / 2,
+        currentRect.y + currentRect.height / 2,
+        usable,
+      );
+
+      if (
+        nextRect.width >= usable.width * 0.94 &&
+        nextRect.height >= usable.height * 0.94
+      ) {
+        this.resetWindowVisualZoom(hovered);
+        hovered.maximize();
+        return switchedToFloating;
+      }
+
+      this.applyScaledWindowRect(workspace, hovered, nextRect);
+      this.applyWorkspaceStackPolicy(workspace);
+      return switchedToFloating;
+    }
+
+    const factor = direction > 0 ? stepFactor : 1 / stepFactor;
+    const anchorX = windows.length === 1
+      ? windows[0].state[WINDOW_STATE_RECT]().x + windows[0].state[WINDOW_STATE_RECT]().width / 2
+      : screenCenterX;
+    const anchorY = windows.length === 1
+      ? windows[0].state[WINDOW_STATE_RECT]().y + windows[0].state[WINDOW_STATE_RECT]().height / 2
+      : screenCenterY;
+    const pullCenterX = windows.length > 1 ? screenCenterX : null;
+    const pullCenterY = windows.length > 1 ? screenCenterY : null;
+
+    for (const window of windows) {
+      if (window.state[WINDOW_STATE_MAXIMIZED]()) {
+        if (direction > 0) continue;
+        this.beginInteractiveUnmaximize(window);
+      }
+
+      const currentZoom = window.state[WINDOW_STATE_VISUAL_ZOOM]();
+      if (direction > 0 && currentZoom < 1) {
+        const nextZoom = currentZoom * visualStep >= 0.96 ? 1 : currentZoom * visualStep;
+        this.setWindowVisualZoom(window, nextZoom, pullCenterX, pullCenterY);
+        continue;
+      }
+
+      const currentRect = window.state[WINDOW_STATE_RECT]();
+      const nextRect = this.scaledWindowRect(
+        window,
+        currentRect,
+        factor,
+        anchorX,
+        anchorY,
+        usable,
+      );
+      const sizeChanged =
+        Math.abs(nextRect.width - currentRect.width) > 1 ||
+        Math.abs(nextRect.height - currentRect.height) > 1;
+
+      if (direction < 0 && !sizeChanged) {
+        const nextZoom = Math.max(minVisualZoom, currentZoom / visualStep);
+        this.setWindowVisualZoom(window, nextZoom, pullCenterX, pullCenterY);
+      } else {
+        this.applyScaledWindowRect(workspace, window, nextRect);
+      }
+    }
+
+    this.applyWorkspaceStackPolicy(workspace);
+    return switchedToFloating;
+  }
+
+  private setWindowVisualZoom(
+    window: WaylandWindow,
+    zoom: number,
+    anchorX: number | null,
+    anchorY: number | null,
+  ) {
+    if (zoom >= 1) {
+      this.resetWindowVisualZoom(window);
+      return;
+    }
+    const rect = window.state[WINDOW_STATE_RECT]();
+    const cx = rect.x + rect.width / 2;
+    const cy = rect.y + rect.height / 2;
+    const tx = anchorX === null ? 0 : Math.round((anchorX - cx) * (1 - zoom));
+    const ty = anchorY === null ? 0 : Math.round((anchorY - cy) * (1 - zoom));
+    window.state[WINDOW_STATE_VISUAL_ZOOM].set(zoom);
+    window.state[WINDOW_STATE_VISUAL_OFFSET_X].set(tx);
+    window.state[WINDOW_STATE_VISUAL_OFFSET_Y].set(ty);
+  }
+
+  private resetWindowVisualZoom(window: WaylandWindow) {
+    window.state[WINDOW_STATE_VISUAL_ZOOM].set(1);
+    window.state[WINDOW_STATE_VISUAL_OFFSET_X].set(0);
+    window.state[WINDOW_STATE_VISUAL_OFFSET_Y].set(0);
+  }
+
+  private hoveredResizableWindow(
+    workspace: Workspace,
+    candidates: WaylandWindow[],
+  ): WaylandWindow | undefined {
+    if (this.lastPointerTarget.kind === "window") {
+      const targetId = this.lastPointerTarget.windowId;
+      const direct = candidates.find(
+        (w) => w.id === targetId && this.findWorkspaceForWindow(w) === workspace,
+      );
+      if (direct) return direct;
+    }
+    const pos = this.lastPointerPosition;
+    if (!pos) return undefined;
+    const sorted = [...candidates].sort(
+      (a, b) => this.windowStack.zIndexValue(b) - this.windowStack.zIndexValue(a),
+    );
+    return sorted.find((w) => {
+      const r = w.state[WINDOW_STATE_RECT]();
+      return (
+        pos.x >= r.x &&
+        pos.x <= r.x + r.width &&
+        pos.y >= r.y &&
+        pos.y <= r.y + r.height
+      );
+    });
+  }
+
+  private scaledWindowRect(
+    window: WaylandWindow,
+    currentRect: ManagedWindowRect,
+    factor: number,
+    anchorX: number,
+    anchorY: number,
+    usable: ManagedWindowRect,
+  ): ManagedWindowRect {
+    const constraints = window.sizeConstraints();
+    const extra = this.clientToRootSizeExtra(window);
+    const constraintMinWidth = Math.max(1, constraints.min?.width ?? 1) + extra.width;
+    const constraintMinHeight = Math.max(1, constraints.min?.height ?? 1) + extra.height;
+    const minWidth = Math.max(constraintMinWidth, Math.min(currentRect.width, 140));
+    const minHeight = Math.max(constraintMinHeight, Math.min(currentRect.height, 100));
+    const maxWidth = Math.min(
+      constrainedMax(constraints, "width", extra.width),
+      usable.width,
+    );
+    const maxHeight = Math.min(
+      constrainedMax(constraints, "height", extra.height),
+      usable.height,
+    );
+
+    const width = Math.round(
+      clamp(currentRect.width * factor, minWidth, Math.max(minWidth, maxWidth)),
+    );
+    const height = Math.round(
+      clamp(currentRect.height * factor, minHeight, Math.max(minHeight, maxHeight)),
+    );
+
+    const appliedFactorX = currentRect.width > 0 ? width / currentRect.width : 1;
+    const appliedFactorY = currentRect.height > 0 ? height / currentRect.height : 1;
+    const oldCenterX = currentRect.x + currentRect.width / 2;
+    const oldCenterY = currentRect.y + currentRect.height / 2;
+    const newCenterX = anchorX + (oldCenterX - anchorX) * appliedFactorX;
+    const newCenterY = anchorY + (oldCenterY - anchorY) * appliedFactorY;
+
+    const x = clamp(
+      Math.round(newCenterX - width / 2),
+      usable.x,
+      Math.max(usable.x, usable.x + usable.width - width),
+    );
+    const y = clamp(
+      Math.round(newCenterY - height / 2),
+      usable.y,
+      Math.max(usable.y, usable.y + usable.height - height),
+    );
+    return { x, y, width, height };
+  }
+
+  private applyScaledWindowRect(
+    workspace: Workspace,
+    window: WaylandWindow,
+    nextRect: ManagedWindowRect,
+  ) {
+    this.clearWindowSnapState(window);
+    stopRectAnimation(window, WINDOW_STATE_RECT);
+    window.state[WINDOW_STATE_RECT].set(nextRect);
+    workspace.syncFloatingWindowRect(window, nextRect);
   }
 
   public isWindowAboveFullscreen(window: WaylandWindow): boolean {
@@ -3186,27 +3495,107 @@ export class HybridWindowManager {
     return undefined;
   }
 
-  private workspaceForTileDrag(
+  private clearDragEdgeSwitch() {
+    if (this.dragEdgeSwitchTimer !== null) {
+      clearTimeout(this.dragEdgeSwitchTimer);
+      this.dragEdgeSwitchTimer = null;
+    }
+  }
+
+  private scheduleDragEdgeSwitch(
+    windowId: string,
     event: WindowMoveEvent,
-    drag: NonNullable<HybridWindowManager["tileDrag"]>,
+    delayMs: number,
+  ) {
+    this.clearDragEdgeSwitch();
+    const snapshot: WindowMoveEvent = {
+      ...event,
+      phase: "update",
+    };
+    this.dragEdgeSwitchTimer = setTimeout(() => {
+      this.dragEdgeSwitchTimer = null;
+      if (
+        !this.isGrabbing ||
+        (this.floatingDrag?.window.id !== windowId &&
+          this.tileDrag?.window.id !== windowId)
+      ) {
+        return;
+      }
+      this.processWindowMove({
+        ...snapshot,
+        delta: { x: 0, y: 0 },
+        timestamp: event.timestamp + delayMs,
+      });
+    }, delayMs);
+  }
+
+  private workspaceForWindowDrag(
+    event: WindowMoveEvent,
+    drag: NonNullable<HybridWindowManager["tileDrag"]> | NonNullable<HybridWindowManager["floatingDrag"]>,
   ): Workspace {
     const monitor =
       event.outputName && COMPOSITOR.output.list.includes(event.outputName)
         ? event.outputName
         : drag.workspace.monitor;
     let index = this.activeWorkspaceByMonitor.get(monitor) ?? 1;
-    const edgeDirection = this.tileDragWorkspaceEdgeDirection(
+
+    if (event.phase === "end" || event.phase === "cancel") {
+      this.clearDragEdgeSwitch();
+      return this.ensureWorkspace(monitor, index);
+    }
+
+    const verticalDir = event.modifiers.shift
+      ? this.tileDragWorkspaceEdgeDirection(monitor, event.currentPointer.y)
+      : 0;
+    const horizontalDir = this.horizontalDragEdgeDirection(
       monitor,
-      event.currentPointer.y,
+      event.currentPointer.x,
     );
 
-    if (
-      event.modifiers.shift &&
-      edgeDirection !== 0 &&
-      event.timestamp - drag.lastWorkspaceSwitchAt >=
+    let switchDir: -1 | 0 | 1 = 0;
+    if (verticalDir !== 0) {
+      if (
+        event.timestamp - drag.lastWorkspaceSwitchAt >=
         TILE_DRAG_WORKSPACE_SWITCH_INTERVAL_MS
-    ) {
-      const nextIndex = Math.max(1, index + edgeDirection);
+      ) {
+        switchDir = verticalDir;
+      }
+    } else if (horizontalDir !== 0) {
+      if (drag.horizontalEdgeDir !== horizontalDir) {
+        drag.horizontalEdgeDir = horizontalDir;
+        drag.horizontalEdgeEnteredAt = event.timestamp;
+      }
+      const nextCandidate = Math.max(1, index + horizontalDir);
+      if (nextCandidate !== index) {
+        const dwellElapsed = event.timestamp - drag.horizontalEdgeEnteredAt;
+        const cooldownElapsed =
+          drag.lastWorkspaceSwitchAt === 0
+            ? DRAG_HORIZONTAL_SWITCH_INTERVAL_MS
+            : event.timestamp - drag.lastWorkspaceSwitchAt;
+        if (
+          dwellElapsed >= DRAG_HORIZONTAL_DWELL_MS &&
+          cooldownElapsed >= DRAG_HORIZONTAL_SWITCH_INTERVAL_MS
+        ) {
+          switchDir = horizontalDir;
+        } else {
+          const waitMs = Math.max(
+            20,
+            DRAG_HORIZONTAL_DWELL_MS - dwellElapsed,
+            DRAG_HORIZONTAL_SWITCH_INTERVAL_MS - cooldownElapsed,
+          );
+          this.scheduleDragEdgeSwitch(drag.window.id, event, waitMs);
+        }
+      } else {
+        this.clearDragEdgeSwitch();
+      }
+    } else {
+      drag.horizontalEdgeDir = 0;
+      drag.horizontalEdgeEnteredAt = 0;
+      this.clearDragEdgeSwitch();
+    }
+
+    if (switchDir !== 0) {
+      const nextIndex = Math.max(1, index + switchDir);
       if (nextIndex !== index) {
         this.currentMonitor = monitor;
         // The move handler below performs its own transfer using this event.
@@ -3214,46 +3603,35 @@ export class HybridWindowManager {
           focusActiveAfter: false, carryDraggedWindow: false,
         });
         drag.lastWorkspaceSwitchAt = event.timestamp;
+        drag.horizontalEdgeEnteredAt = event.timestamp;
         index = this.activeWorkspaceByMonitor.get(monitor) ?? nextIndex;
+        if (horizontalDir !== 0) {
+          this.scheduleDragEdgeSwitch(
+            drag.window.id,
+            event,
+            DRAG_HORIZONTAL_SWITCH_INTERVAL_MS,
+          );
+        }
       }
     }
 
     return this.ensureWorkspace(monitor, index);
   }
 
-  private workspaceForFloatingDrag(
-    event: WindowMoveEvent,
-    drag: NonNullable<HybridWindowManager["floatingDrag"]>,
-  ): Workspace {
-    const monitor =
-      event.outputName && COMPOSITOR.output.list.includes(event.outputName)
-        ? event.outputName
-        : drag.workspace.monitor;
-    let index = this.activeWorkspaceByMonitor.get(monitor) ?? 1;
-    const edgeDirection = this.tileDragWorkspaceEdgeDirection(
-      monitor,
-      event.currentPointer.y,
-    );
-
-    if (
-      event.modifiers.shift &&
-      edgeDirection !== 0 &&
-      event.timestamp - drag.lastWorkspaceSwitchAt >=
-        TILE_DRAG_WORKSPACE_SWITCH_INTERVAL_MS
-    ) {
-      const nextIndex = Math.max(1, index + edgeDirection);
-      if (nextIndex !== index) {
-        this.currentMonitor = monitor;
-        // The move handler below performs its own transfer using this event.
-        this.switchWorkspaceTo(monitor, nextIndex, {
-          focusActiveAfter: false, carryDraggedWindow: false,
-        });
-        drag.lastWorkspaceSwitchAt = event.timestamp;
-        index = this.activeWorkspaceByMonitor.get(monitor) ?? nextIndex;
-      }
+  private horizontalDragEdgeDirection(
+    monitor: string,
+    x: number,
+  ): -1 | 0 | 1 {
+    const rect = this.workspaceViewportRect(monitor);
+    const left = read(rect.x);
+    const width = read(rect.width);
+    if (x <= left + DRAG_HORIZONTAL_EDGE_PX) {
+      return -1;
     }
-
-    return this.ensureWorkspace(monitor, index);
+    if (x >= left + width - DRAG_HORIZONTAL_EDGE_PX) {
+      return 1;
+    }
+    return 0;
   }
 
   private tileDragWorkspaceEdgeDirection(

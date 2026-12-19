@@ -89,8 +89,8 @@ Scope {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region {}
         Rectangle {
-            anchors.fill: parent; radius: 24; color: Theme.surface
-            border.width: 1; border.color: Theme.hover
+            anchors.fill: parent; radius: 24; color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.56)
+            border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
             RowLayout {
                 anchors { fill: parent; margins: 14 }
                 spacing: 12
@@ -145,7 +145,8 @@ Scope {
             x: 16; anchors.verticalCenter: parent.verticalCenter
             height: 34; radius: 17
             width: workspaceRow.width + 16
-            color: Theme.surface
+            color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.54)
+            border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
             Row {
                 id: workspaceRow
                 anchors.centerIn: parent; spacing: 2
@@ -208,7 +209,8 @@ Scope {
             ]
             anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
             width: timeText.implicitWidth + 32; height: 34; radius: 17
-            color: Theme.surface
+            color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.54)
+            border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
             TapHandler { onTapped: screenShell.shell.panelPage = "" }
             UiText {
                 id: timeText; anchors.centerIn: parent
@@ -385,8 +387,8 @@ Scope {
         readonly property bool shown: !gameFullscreen && (petSeated || !occluded || nearby || dockHover.hovered || dockMenu.visible)
         screen: screenShell.output
         anchors.bottom: true
-        implicitWidth: Math.min(screenShell.output.width - 32, Dock.entries.length * 48 + 68)
-        implicitHeight: 72
+        implicitWidth: Math.min(screenShell.output.width - 32, Dock.entries.length * 52 + 76)
+        implicitHeight: 96
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -395,15 +397,39 @@ Scope {
         mask: Region { x: 0; y: 0; width: dockWindow.shown ? dockWindow.width : 0; height: dockWindow.height }
         // The dock stands on the bottom edge: it is pressed down by a knock and springs back.
         ShakeBody { id: shakeDock; down: true; turns: false; heft: 0.8 }
-        Rectangle {
+        Item {
             id: dockPill
             transform: Translate { y: shakeDock.offset }
             width: parent.width; height: 60
-            y: dockWindow.shown ? 0 : dockWindow.height
+            y: dockWindow.shown ? dockWindow.height - height - 6 : dockWindow.height
             visible: y < dockWindow.height
-            radius: 22; color: Theme.surface
-            Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: 240; easing.type: dockWindow.shown ? Easing.OutBack : Easing.InCubic; easing.overshoot: 1.15 } }
             HoverHandler { id: dockHover }
+            readonly property bool waveActive: dockHover.hovered
+            readonly property real pointerX: dockHover.point.position.x
+
+            // Liquid glass pill body
+            Rectangle {
+                id: glassBody
+                anchors.fill: parent
+                radius: 22
+                color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.52)
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, 0.24)
+                clip: true
+
+                // Specular top-to-bottom liquid sheen
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.20) }
+                        GradientStop { position: 0.35; color: Qt.rgba(1, 1, 1, 0.05) }
+                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.14) }
+                    }
+                }
+            }
+
             RowLayout {
                 anchors { fill: parent; margins: 6 }
                 spacing: 6
@@ -413,19 +439,36 @@ Scope {
                     Layout.preferredWidth: 42; Layout.preferredHeight: 42
                     onClicked: Quickshell.execDetached([Settings.configHome + "/shojiwm/scripts/launcher"])
                 }
-                Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 24; color: Theme.line }
+                Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 24; color: Qt.rgba(1, 1, 1, 0.18) }
                 ListView {
                     id: appList
                     Layout.fillWidth: true; Layout.fillHeight: true
                     orientation: ListView.Horizontal
                     boundsBehavior: Flickable.StopAtBounds
-                    clip: true
+                    clip: false
+                    spacing: 2
                     model: Dock.entries
                     delegate: Item {
                         id: app
                         required property var modelData
+                        required property int index
                         width: 48; height: 48
                         readonly property bool active: modelData.windows.indexOf(Dock.activeWindow) >= 0
+                        readonly property real centerInPill: appList.x + (x - appList.contentX) + width / 2
+                        readonly property real cursorDist: dockPill.waveActive ? Math.abs(dockPill.pointerX - centerInPill) : 999
+                        readonly property real wave: dockPill.waveActive ? Math.exp(-(cursorDist * cursorDist) / (2 * 62 * 62)) : 0
+                        readonly property real signedTilt: dockPill.waveActive ? Math.max(-1, Math.min(1, (centerInPill - dockPill.pointerX) / 62)) : 0
+                        readonly property real targetLift: -wave * 18
+                        readonly property real targetScale: 1.0 + wave * 0.30
+                        readonly property real targetAngle: signedTilt * wave * 12
+
+                        property real waveLift: targetLift
+                        property real waveScale: targetScale
+                        property real waveAngle: targetAngle
+                        Behavior on waveLift { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                        Behavior on waveScale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                        Behavior on waveAngle { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+
                         ShakeBody {
                             id: shakeApp; heft: 0.8; canFall: true; fallDistance: 60; target: appButton
                             originX: (screenShell.output.width - dockWindow.width) / 2
@@ -434,13 +477,19 @@ Scope {
                         Button {
                             id: appButton
                             transform: [
-                                Translate { y: shakeApp.offset },
-                                Rotation { origin.x: appButton.width / 2; origin.y: appButton.height / 2; angle: shakeApp.angle }
+                                Scale { origin.x: appButton.width / 2; origin.y: appButton.height; xScale: app.waveScale; yScale: app.waveScale },
+                                Translate { y: shakeApp.offset + app.waveLift },
+                                Rotation { origin.x: appButton.width / 2; origin.y: appButton.height / 2; angle: shakeApp.angle + app.waveAngle }
                             ]
                             anchors { top: parent.top; left: parent.left; right: parent.right; margins: 3 }
                             height: 40; hoverEnabled: true
                             Accessible.name: app.modelData.name
-                            background: Rectangle { radius: 13; color: app.active ? Theme.hover : appButton.hovered ? Theme.raised : "transparent" }
+                            background: Rectangle {
+                                radius: 13
+                                color: app.active ? Qt.rgba(1, 1, 1, 0.16) : appButton.hovered ? Qt.rgba(1, 1, 1, 0.11) : "transparent"
+                                border.width: app.active || appButton.hovered ? 1 : 0
+                                border.color: Qt.rgba(1, 1, 1, 0.22)
+                            }
                             contentItem: Image {
                                 source: app.modelData.icon
                                 sourceSize { width: 32; height: 32 }
@@ -486,7 +535,7 @@ Scope {
     // Preload once so the opening click does not wait for QML construction.
     LazyLoader {
         id: panelLoader
-        loading: true
+        loading: false
         PopupWindow {
         id: popup
         Binding {

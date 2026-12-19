@@ -63,12 +63,16 @@ Scope {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         color: "transparent"
         mask: Region {
-            item: weatherLoader.item ? weatherLoader.item.attributionItem : null
+            Region { item: weatherLoader.active && weatherLoader.enabled && weatherLoader.item ? weatherLoader.item.attributionItem : null }
             Region { item: githubLoader.active && githubLoader.enabled ? githubLoader : null }
             Region { item: profileLoader.active && profileLoader.enabled ? profileLoader : null }
             Region { item: sessionsLoader.active && sessionsLoader.enabled ? sessionsLoader : null }
+            Region { item: limitsLoader.active && limitsLoader.enabled ? limitsLoader : null }
+            Region { item: vastLoader.active && vastLoader.enabled ? vastLoader : null }
             Region { item: nekoLoader.active && nekoLoader.enabled ? nekoLoader : null }
             Region { item: homeLoader.active && homeLoader.enabled ? homeLoader : null }
+            Region { item: gamingHomeLoader.active && gamingHomeLoader.enabled ? gamingHomeLoader : null }
+            Region { item: musicLoader.active && musicLoader.enabled ? musicLoader : null }
             Region { item: voiceLoader.active && voiceLoader.enabled ? voiceLoader : null }
             Region { item: lilygoLoader.active && lilygoLoader.enabled ? lilygoLoader : null }
         }
@@ -85,7 +89,7 @@ Scope {
             id: gamingHomeLoader
             widgetId: "gaming-home"; output: root.output; transition: wallpaperTransition
             sourceComponent: GamingHomeZone { shell: root.shell }
-            scale: Math.max(0, Math.min(1, (root.output.width - 32) / 1468, (root.output.height - 152) / 420))
+            scale: Math.max(0, Math.min(1, (root.output.width - 32) / 1468, (root.output.height - 152) / 548))
             transformOrigin: Item.Center
         }
         WidgetWaveLoader {
@@ -100,10 +104,9 @@ Scope {
                 : WidgetLayouts.verticalPosition(placement, root.output.height, height)
             sourceComponent: MusicWidget {}
         }
-        Loader {
+        WidgetWaveLoader {
             id: weatherLoader
-            anchors { left: parent.left; bottom: parent.bottom; margins: 16 }
-            active: false // Disabled by user; retain the widget for optional reuse.
+            widgetId: "weather"; output: root.output; transition: wallpaperTransition
             sourceComponent: WeatherWidget {}
         }
         WidgetWaveLoader {
@@ -138,12 +141,14 @@ Scope {
             id: profileLoader
             widgetId: "profile"; output: root.output; transition: wallpaperTransition
             // Default's neighbours keep their old anchors while another preset fades in.
-            readonly property real gapTop: WidgetLayouts.verticalPosition(WidgetLayouts.placement("github", "default"), root.output.height, githubLoader.height) + githubLoader.height + 12
+            readonly property real gapTop: (githubLoader.active && githubLoader.enabled)
+                ? WidgetLayouts.verticalPosition(WidgetLayouts.placement("github", "default"), root.output.height, githubLoader.height) + githubLoader.height + 12
+                : 68
             readonly property real gapBottom: WidgetLayouts.verticalPosition(WidgetLayouts.placement("music", "default"), root.output.height, musicLoader.height) - 12
             readonly property real availableHeight: Math.max(0, gapBottom - gapTop)
             height: Math.min(item ? item.implicitHeight : 0, availableHeight)
             y: gapTop + (availableHeight - height) / 2
-            fits: availableHeight >= 180
+            fits: availableHeight >= 110
             sourceComponent: ProfileWidget {}
         }
         WidgetWaveLoader {

@@ -72,9 +72,9 @@ ColumnLayout {
         default property alias content: body.data
         Layout.fillWidth: true; Layout.fillHeight: true
         Layout.preferredHeight: 1; Layout.minimumHeight: 0
-        radius: Theme.surfaceRadius
-        color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.02)
-        border.width: 1; border.color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.09)
+        radius: 14
+        color: Qt.rgba(1, 1, 1, 0.04)
+        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16)
         ColumnLayout { id: body; anchors { fill: parent; margins: 16 } spacing: 12 }
     }
     component ConnectionRow: Rectangle {
@@ -179,7 +179,7 @@ ColumnLayout {
                 Layout.fillWidth: true; spacing: 4
                 UiText { text: "Bluetooth"; font.pixelSize: 16; font.weight: Font.DemiBold }
                 UiText {
-                    text: !Services.adapter ? "Адаптер не обнаружен" : panel.bluetoothOn ? "Сохранённые устройства · " + panel.devices.length : "Выключен"
+                    text: !Services.adapter ? "Bluetooth выключен (служба bluetooth.service не запущена)" : panel.bluetoothOn ? "Сохранённые устройства · " + panel.devices.length : "Выключен"
                     color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true
                 }
             }

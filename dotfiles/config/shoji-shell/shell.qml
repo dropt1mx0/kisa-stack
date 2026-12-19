@@ -54,10 +54,30 @@ ShellRoot {
         target: "wallpaper"
         function toggle(outputName: string): void { Wallpapers.toggle(outputName); }
         function cancel(): void { Wallpapers.cancel(); }
+        function set(imageUrl: string): string {
+            if (!Wallpapers.ready) return "not_ready";
+            const screen = root.primaryOutput;
+            if (!screen) return "no_output";
+            const target = String(imageUrl || "").trim();
+            if (!target.startsWith("file:///")) return "invalid_url";
+            const frame = {
+                span: false,
+                crop: { x: 0.5, y: 0.5, zoom: 1 },
+                geometry: { x: screen.x, y: screen.y, width: screen.width, height: screen.height }
+            };
+            Wallpapers.refreshLibrary();
+            Wallpapers.apply(screen.name, target, Wallpapers.layoutId, null, frame);
+            return "ok";
+        }
         function status(): string {
             return JSON.stringify({ ready: Wallpapers.ready, saving: Wallpapers.saving,
                 busy: LiveWallpapers.busy, active: LiveWallpapers.active,
-                pickerRequested: Wallpapers.targetOutput !== "", error: Wallpapers.error });
+                pickerRequested: Wallpapers.targetOutput !== "", error: Wallpapers.error,
+                directory: Wallpapers.directory,
+                libraryCount: Wallpapers.library.count,
+                libraryStatus: Wallpapers.library.status,
+                thumbnailsCount: Object.keys(Wallpapers.thumbnails).length,
+                thumbnailErrors: Wallpapers.thumbnailErrors });
         }
     }
     Connections {
@@ -95,7 +115,7 @@ ShellRoot {
         running: (root.panelPage === "controls" && root.panelReady)
             || (Wallpapers.ready && WidgetLayouts.enabledOn("home", root.primaryOutput))
             || (Wallpapers.ready && !!WidgetLayouts.outputFor("gaming-home"))
-        command: ["python3", Qt.resolvedUrl("system-stats.py").toString().replace("file://", "")]
+        command: [Qt.resolvedUrl("shoji-stats").toString().replace("file://", "")]
         stdout: SplitParser {
             onRead: data => {
                 try {

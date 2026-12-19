@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
@@ -263,6 +264,26 @@ ColumnLayout {
                 }
                 DeviceRow { text: "Микрофон и звук приложений…"; trailingIcon: "chevron-right"; Layout.fillWidth: true; onClicked: Quickshell.execDetached(["pavucontrol"]) }
             }
+            RowLayout {
+                visible: panel.sectionMode === "audio" && Services.source !== null && Services.source.audio !== null
+                Layout.fillWidth: true; spacing: 10
+                ActionButton {
+                    translucent: panel.sectionMode !== "all"
+                    contentItem: PanelIcon { name: Services.micMuted ? "muted" : "volume"; level: Services.micVolume / 100 }
+                    hint: Services.micMuted ? "Включить микрофон" : "Выключить микрофон"
+                    implicitWidth: 28; implicitHeight: 28; padding: 4
+                    enabled: Services.source !== null && Services.source.audio !== null
+                    onClicked: Services.source.audio.muted = !Services.source.audio.muted
+                }
+                PanelSlider {
+                    Layout.fillWidth: true
+                    value: Services.source && Services.source.audio ? Services.source.audio.volume : 0
+                    enabled: Services.source !== null && Services.source.audio !== null
+                    Accessible.name: "Громкость микрофона"
+                    onMoved: Services.source.audio.volume = value
+                }
+                UiText { text: Services.micVolume + "%"; Layout.preferredWidth: 36; horizontalAlignment: Text.AlignRight; font.pixelSize: 11 }
+            }
         }
     }
 
@@ -278,15 +299,15 @@ ColumnLayout {
             spacing: 6
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
-                Rectangle {
+                ClippingRectangle {
                     Layout.preferredWidth: 46; Layout.preferredHeight: 46; radius: Theme.surfaceRadius; color: Theme.surface
                     Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; visible: Media.art !== ""; sourceSize.width: 92; sourceSize.height: 92 }
                     PanelIcon { anchors.centerIn: parent; name: "headphones"; tint: Theme.accent; visible: Media.art === "" }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 3
-                    UiText { text: Media.usable ? Media.title || Media.player.identity : "Ничего не играет"; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true }
-                    UiText { text: Media.usable ? Media.artist || Media.player.identity : "Открой музыку или видео"; color: Theme.muted; font.pixelSize: 10; Layout.fillWidth: true }
+                    UiText { text: Media.usable ? Media.title || Media.identity : "Ничего не играет"; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true }
+                    UiText { text: Media.usable ? Media.artist || Media.identity : "Открой музыку или видео"; color: Theme.muted; font.pixelSize: 10; Layout.fillWidth: true }
                 }
                 RowLayout {
                     spacing: 2
@@ -330,7 +351,11 @@ ColumnLayout {
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: 1; label: "GPU"; visible: !!panel.stats.gpu
             reading: panel.stats.gpu ? panel.stats.gpu.load + "%" : "…"
-            detail: panel.stats.gpu ? panel.stats.gpu.temperature + "°C · " + (panel.stats.gpu.used / 1024).toFixed(1) + " GiB" : "Видеокарта"
+            detail: panel.stats.gpu
+                ? (typeof panel.stats.gpu.used === "number" && panel.stats.gpu.used !== null
+                    ? (typeof panel.stats.gpu.temperature === "number" ? panel.stats.gpu.temperature + "°C · " : "") + (panel.stats.gpu.used / 1024).toFixed(1) + " GiB"
+                    : typeof panel.stats.gpu.freqMhz === "number" ? panel.stats.gpu.freqMhz + " MHz · iGPU" : "Видеокарта")
+                : "Видеокарта"
             fraction: panel.stats.gpu ? panel.stats.gpu.load / 100 : 0
         }
     }

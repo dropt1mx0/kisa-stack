@@ -85,9 +85,13 @@ if __name__ == "__main__":
         sys.exit("Usage: weather.py [--self-check]")
     else:
         try:
-            if os.environ.get("SHOJI_ENABLE_WEATHER") != "1":
+            if os.environ.get("SHOJI_ENABLE_WEATHER") == "0":
                 sys.exit("Weather integration is disabled; opt in locally first")
-            CITIES = json.loads(os.environ.get("SHOJI_WEATHER_CITIES", "[]"))
+            raw_cities = os.environ.get("SHOJI_WEATHER_CITIES", "").strip()
+            CITIES = json.loads(raw_cities) if raw_cities else [
+                ["local", "Москва", 55.7558, 37.6173],
+                ["utc", "Лондон", 51.5074, -0.1278],
+            ]
             if not isinstance(CITIES, list) or len(CITIES) != 2:
                 raise ValueError("Configure exactly two locations")
             for city in CITIES:

@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,8 +59,8 @@ def main():
         parser.error("Run as your desktop user, not root or sudo")
     # Validate prerequisites before moving any existing configuration.
     commands = {
-        "shoji-shell": ("quickshell", "python3", "pactl", "parec", "wpctl", "wl-copy"),
-        "shojiwm": ("ghostty", "dolphin", "systemctl", "dbus-update-activation-environment"),
+        "shoji-shell": ("quickshell", "python3", "pactl", "parec", "wpctl", "wl-copy", "rustc"),
+        "shojiwm": ("foot", "dolphin", "systemctl", "dbus-update-activation-environment"),
         "ghostty": ("ghostty",),
         "elephant": ("elephant",),
     }
@@ -128,11 +129,19 @@ def main():
             if dst == config / "shojiwm":
                 dst.joinpath("node_modules").mkdir()
                 dst.joinpath("node_modules/shoji_wm").symlink_to("/usr/lib/shojiwm/packages/shoji_wm", target_is_directory=True)
-            if dst == config / "shoji-shell" and previous.is_dir():
-                for name in ("integrations.env", "wallpapers.json", "system-settings.json", "notification-policy.json", "work-modes.json"):
-                    old = previous / name
-                    if old.is_file() and not old.is_symlink():
-                        shutil.copy2(old, dst / name)
+            if dst == config / "shoji-shell":
+                if previous.is_dir():
+                    for name in ("integrations.env", "wallpapers.json", "system-settings.json", "notification-policy.json", "work-modes.json"):
+                        old = previous / name
+                        if old.is_file() and not old.is_symlink():
+                            shutil.copy2(old, dst / name)
+                subprocess.run(["rustc", "-O", str(dst / "shoji-stats.rs"), "-o", str(dst / "shoji-stats")], check=True)
+                wp_src = ROOT / "data/wallpapers/obsidian-liquid-glass.jpg"
+                if wp_src.is_file():
+                    wp_dst = home / "Pictures/Wallpapers/obsidian-liquid-glass.jpg"
+                    wp_dst.parent.mkdir(parents=True, exist_ok=True)
+                    if not wp_dst.exists():
+                        shutil.copy2(wp_src, wp_dst)
             if dst == config / "ghostty":
                 file = dst / "config"
                 file.write_text(file.read_text().replace("@CONFIG_HOME@", str(config)))

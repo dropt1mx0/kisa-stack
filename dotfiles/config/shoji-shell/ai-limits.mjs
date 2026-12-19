@@ -22,7 +22,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const MAX_BYTES = 2 * 1024 * 1024;
-if (!process.argv.includes('--self-check') && process.env.SHOJI_ENABLE_LIMITS !== '1') {
+if (!process.argv.includes('--self-check') && process.env.SHOJI_ENABLE_LIMITS === '0') {
     console.error('AI limits integration is disabled; opt in locally first');
     process.exit(1);
 }

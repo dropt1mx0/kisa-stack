@@ -235,7 +235,7 @@ Singleton {
     }
     Process {
         id: backend
-        running: true
+        running: !!(Wallpapers.document && Wallpapers.document.live) || Wallpapers.targetOutput !== "" || SystemSettings.opened || root.busy || root.restoring
         stdinEnabled: true
         command: ["python3", root.helper]
         stdout: SplitParser {

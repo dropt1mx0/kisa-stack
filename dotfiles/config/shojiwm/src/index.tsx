@@ -58,6 +58,9 @@ import {
   WINDOW_STATE_WORKSPACE_VISIBLE,
   WINDOW_STATE_WORKSPACE_OFFSET_Y,
   WINDOW_STATE_WORKSPACE_OPACITY,
+  WINDOW_STATE_VISUAL_ZOOM,
+  WINDOW_STATE_VISUAL_OFFSET_X,
+  WINDOW_STATE_VISUAL_OFFSET_Y,
 } from "./window-manager";
 import { ISLAND_GLASS } from "./effect/island-glass";
 import { windowWaveEffect, windowWaveIsHiding } from "./effect/window-wave";
@@ -86,6 +89,9 @@ COMPOSITOR.env.apply({
   SHOJI_PRESENT_RATE_DEBUG: PERFORMANCE_DEBUG ? "1" : "0",
   SHOJI_DIRECT_SCANOUT_DEBUG: PERFORMANCE_DEBUG ? "1" : "0",
   QT_QPA_PLATFORM: "wayland;xcb",
+  QSG_RHI_BACKEND: "opengl",
+  GSK_DISABLE: "vulkan",
+  MOZ_ENABLE_WAYLAND: "1",
   XDG_MENU_PREFIX: "plasma-",
   ELECTRON_OZONE_PLATFORM_HINT: "wayland",
 });
@@ -467,8 +473,9 @@ COMPOSITOR.process.once("session-portals", {
   runPolicy: "once-per-session",
 });
 
-COMPOSITOR.process.once("ghostty", {
-  command: ["ghostty", "--gtk-single-instance=false"],
+// Ghostty requires OpenGL 4.3, while Intel HD Graphics 4000 (crocus) caps at OpenGL 4.2.
+COMPOSITOR.process.once("foot", {
+  command: ["foot"],
   cwd: home,
   runPolicy: "once-per-session",
 });
@@ -516,8 +523,14 @@ COMPOSITOR.key.bind("screenshot-all", "Super+Shift+A", () => {
   });
 });
 
+COMPOSITOR.key.bind("screen-record", "Super+R", () => {
+  COMPOSITOR.process.spawn({
+    command: [`${scripts}/screen-record`],
+  });
+});
+
 COMPOSITOR.key.bind("terminal", "Super+Return", () => {
-  COMPOSITOR.process.spawn({ command: ["ghostty", "--gtk-single-instance=false"], cwd: home });
+  COMPOSITOR.process.spawn({ command: ["foot"], cwd: home });
 });
 
 if (COMPOSITOR.env.get("SHOJI_ENABLE_VOICE") === "1") {
@@ -547,6 +560,17 @@ COMPOSITOR.key.bind("volume-up", "XF86AudioRaiseVolume", () => {
 COMPOSITOR.key.bind("volume-down", "XF86AudioLowerVolume", () => {
   COMPOSITOR.process.spawn({ command: "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" });
 });
+
+COMPOSITOR.key.bind("brightness-up", "XF86MonBrightnessUp", () => {
+  COMPOSITOR.process.spawn({
+    command: ["python3", `${configHome}/shoji-shell/brightness.py`, "step", "auto", "+5"],
+  });
+}, { repeat: true });
+COMPOSITOR.key.bind("brightness-down", "XF86MonBrightnessDown", () => {
+  COMPOSITOR.process.spawn({
+    command: ["python3", `${configHome}/shoji-shell/brightness.py`, "step", "auto", "-5"],
+  });
+}, { repeat: true });
 
 function toggleLauncher() {
   COMPOSITOR.process.spawn({
@@ -581,6 +605,16 @@ COMPOSITOR.key.bind("close-focused-window", "Super+Q", () => {
 });
 COMPOSITOR.key.bind("toggle-focused-window-maximize", "Super+M", () => {
   HYBRID_WINDOW_MANAGER.toggleFocusedWindowMaximize();
+});
+COMPOSITOR.key.bind("scale-focused-window-down", "Super+WheelScrollDown", () => {
+  if (HYBRID_WINDOW_MANAGER.scaleWorkspaceWindows(-1)) {
+    scheduleWorkspaceBroadcast();
+  }
+});
+COMPOSITOR.key.bind("scale-focused-window-up", "Super+WheelScrollUp", () => {
+  if (HYBRID_WINDOW_MANAGER.scaleWorkspaceWindows(1)) {
+    scheduleWorkspaceBroadcast();
+  }
 });
 COMPOSITOR.key.bind("toggle-focused-window-pin", "Super+P", () => {
   HYBRID_WINDOW_MANAGER.toggleFocusedWindowPin();
@@ -628,14 +662,32 @@ COMPOSITOR.key.bind("workspace-next", "Super+Ctrl+Down", () => {
   scheduleWorkspaceBroadcast();
 });
 
+function activateWorkspace(index: number) {
+  HYBRID_WINDOW_MANAGER.activate(
+    HYBRID_WINDOW_MANAGER.getCurrentMonitorName(),
+    index,
+  );
+  scheduleWorkspaceBroadcast();
+}
+
 for (let index = 1; index <= PERSISTENT_WORKSPACE_COUNT; index++) {
   COMPOSITOR.key.bind(`workspace-${index}`, `Alt+${index}`, () => {
-    HYBRID_WINDOW_MANAGER.activate(
-      HYBRID_WINDOW_MANAGER.getCurrentMonitorName(),
-      index,
-    );
-    scheduleWorkspaceBroadcast();
+    activateWorkspace(index);
   });
+}
+
+for (let index = 1; index <= 9; index++) {
+  COMPOSITOR.key.bind(`workspace-super-${index}`, `Super+${index}`, () => {
+    activateWorkspace(index);
+  });
+  COMPOSITOR.key.bind(
+    `window-move-workspace-super-${index}`,
+    `Super+Shift+${index}`,
+    () => {
+      HYBRID_WINDOW_MANAGER.moveFocusedWindowToWorkspaceIndex(index);
+      scheduleWorkspaceBroadcast();
+    },
+  );
 }
 
 let fpsCounter = false;
@@ -791,9 +843,13 @@ COMPOSITOR.rendering.surfacePolicy = (surface) => {
   }
   if (surface.kind === "toplevel") {
     const window = surface.window;
-    // Minimized only: the restore animation fades in from opacity 0, so the
-    // few frames where a stale black-margin buffer could still be on screen
-    // after unminimize are effectively invisible.
+    if (
+      !window.state[WINDOW_STATE_FULLSCREEN]() &&
+      !window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() &&
+      !isGameWindow(window)
+    ) {
+      return { opaqueRegion: "ignore" };
+    }
     if (
       isChromiumFamily(window.appId() ?? "") &&
       (window.state[WINDOW_STATE_MINIMIZED]() ||
@@ -1012,10 +1068,10 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
   }
 
   const borderColor = window.isFocused((focused) =>
-    focused ? "#cba6f7" : "#585b70",
+    focused ? "#e4d4ff99" : "#cdd6f438",
   );
   const titlebarBackground = window.isFocused((focused) =>
-    focused ? "#1e1e2e" : "#181825",
+    focused ? "#1e1e2ea8" : "#18182588",
   );
   const titleColor = window.isFocused((focused) =>
     focused ? "#cdd6f4" : "#a6adc8",
@@ -1034,14 +1090,14 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
     capturePadding: 24,
     invalidate: { kind: "on-source-damage-box", damagePadding: 8 },
     pipeline: [
-      dualKawaseBlur({ radius: 4, passes: 2 }),
+      dualKawaseBlur({ radius: 3, passes: 1 }),
       shaderStage(loadShader("./src/effect/liquid-glass.frag"), {
         uniforms: {
-          glass_radius_px: 10.0,
-          distortion_depth: 0.2,
+          glass_radius_px: 14.0,
+          distortion_depth: 0.18,
           distortion_strength: 0.15,
-          chromatic_shift_px: 3.0,
-          glass_tint: 0.9,
+          chromatic_shift_px: 2.0,
+          glass_tint: 0.78,
         },
       }),
     ],
@@ -1055,7 +1111,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
       text={window.title}
       style={{
         color: titleColor,
-        fontFamily: ["Noto Sans", "Noto Color Emoji"],
+        fontFamily: ["Adwaita Sans", "Noto Color Emoji"],
         fontSize: 13,
         fontWeight: 600,
         flexGrow: 1,
@@ -1083,7 +1139,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
     </Box>
   );
 
-  const TERMINALS = ["kitty", "ghostty", "com.mitchellh.ghostty"];
+  const TERMINALS = ["kitty", "ghostty", "com.mitchellh.ghostty", "foot"];
 
   if (TERMINALS.includes(window.appId() ?? "")) {
     innerComponents = (
@@ -1144,6 +1200,26 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
     );
   }
 
+  const visualTransform = computed(() => {
+    const z = window.state[WINDOW_STATE_VISUAL_ZOOM]();
+    const tx = window.state[WINDOW_STATE_VISUAL_OFFSET_X]();
+    const ty = window.state[WINDOW_STATE_VISUAL_OFFSET_Y]();
+    if (z === 1 && tx === 0 && ty === 0) return undefined;
+    return { scale: z, translateX: tx, translateY: ty };
+  });
+
+  const glassOpacity = computed(() => {
+    const base = workspaceOpacity();
+    if (
+      window.state[WINDOW_STATE_FULLSCREEN]() ||
+      window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() ||
+      isGameWindow(window)
+    ) {
+      return base;
+    }
+    return base * (window.isFocused() ? 0.90 : 0.84);
+  });
+
   // use less Server-Side Decoration
   if (useClientDecoration) {
     return (
@@ -1151,7 +1227,8 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
         rect={managedRect}
         zIndex={zIndex}
         visibleOutputs={window.state[WINDOW_STATE_VISIBLE_OUTPUTS]}
-        opacity={workspaceOpacity}
+        opacity={glassOpacity}
+        transform={visualTransform}
         forceRectSize={forceRectSize}
         tiled={tiled}
         idle={inactive}
@@ -1160,7 +1237,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
         <WindowBorder
           style={{
             border: { px: window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() ? 0 : WINDOW_BORDER_PX, color: borderColor },
-            borderRadius: window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() ? 0 : 10,
+            borderRadius: window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() ? 0 : 14,
             background: "#11111b00",
             padding: 0,
             paddingX: 0,
@@ -1185,7 +1262,8 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
       rect={managedRect}
       zIndex={zIndex}
       visibleOutputs={window.state[WINDOW_STATE_VISIBLE_OUTPUTS]}
-      opacity={workspaceOpacity}
+      opacity={glassOpacity}
+      transform={visualTransform}
       forceRectSize={forceRectSize}
       tiled={tiled}
       idle={inactive}
@@ -1194,7 +1272,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
       <WindowBorder
         style={{
           border: { px: window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() ? 0 : WINDOW_BORDER_PX, color: borderColor },
-          borderRadius: window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() ? 0 : 10,
+          borderRadius: window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() ? 0 : 14,
           background: "#11111b00",
           padding: 0,
           paddingX: 0,

@@ -22,7 +22,7 @@ FocusScope {
         { id: "modes", title: "Режимы работы", icon: "home-cpu", hint: "пресеты производительность умный дом сервисы модели tts голос" }
     ]
     property string displayedPage: SystemSettings.page
-    readonly property bool fixedPage: displayedPage === "appearance" || displayedPage === "connections"
+    readonly property bool fixedPage: displayedPage === "connections"
     readonly property var currentSection: sections.find(s => s.id === displayedPage) || sections[0]
     Component.onCompleted: displayedPage = SystemSettings.page
     property double now: Date.now()
@@ -49,10 +49,10 @@ FocusScope {
         property string heading: ""
         property bool bounded: false
         default property alias content: body.data
-        radius: Theme.surfaceRadius
-        color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.02)
+        radius: 14
+        color: Qt.rgba(1, 1, 1, 0.04)
         border.width: 1
-        border.color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.09)
+        border.color: Qt.rgba(1, 1, 1, 0.16)
         Layout.fillWidth: true
         implicitHeight: bounded ? 0 : body.implicitHeight + 36
         ColumnLayout {
@@ -87,20 +87,17 @@ FocusScope {
 
     WidgetSurface {
         anchors.fill: parent
-        grainAlpha: 0.015
         topLeftRadius: SystemSettings.edge === "left" ? 0 : radius
         bottomLeftRadius: SystemSettings.edge === "left" ? 0 : radius
         topRightRadius: SystemSettings.edge === "right" ? 0 : radius
         bottomRightRadius: SystemSettings.edge === "right" ? 0 : radius
-        readonly property color backdropColor: Qt.darker(Theme.surface, 1.12)
-        color: Qt.rgba(backdropColor.r, backdropColor.g, backdropColor.b, 0.9)
         RowLayout {
             anchors.fill: parent
             spacing: 0
             Rectangle {
                 Layout.fillHeight: true; Layout.preferredWidth: window.compactNavigation ? 64 : 216
-                color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.015)
-                radius: 10
+                color: Qt.rgba(1, 1, 1, 0.04)
+                radius: 16
                 topLeftRadius: SystemSettings.edge === "left" ? 0 : radius
                 bottomLeftRadius: SystemSettings.edge === "left" ? 0 : radius
                 ColumnLayout {
@@ -195,6 +192,7 @@ FocusScope {
                                 : window.displayedPage === "pointer" ? pointerPage
                                 : window.displayedPage === "audio" ? audioPage
                                 : window.displayedPage === "lock" ? lockPage
+                                : window.displayedPage === "appearance" ? appearancePage
                                 : window.displayedPage === "notifications" ? notificationsPage
                                 : window.displayedPage === "modes" ? modesPage : displaysPage
                             onSourceComponentChanged: { if (scroll.contentItem) scroll.contentItem.contentY = 0; }
@@ -204,7 +202,7 @@ FocusScope {
                         anchors.fill: parent
                         asynchronous: true
                         active: window.fixedPage
-                        sourceComponent: window.displayedPage === "connections" ? connectionsPage : appearancePage
+                        sourceComponent: connectionsPage
                     }
                 }
                 RowLayout {
@@ -215,7 +213,7 @@ FocusScope {
                         text: SystemSettings.error || (SystemSettings.busy ? "Сохранение…" : SystemSettings.status)
                         color: SystemSettings.error ? Theme.danger : Theme.muted
                     }
-                    SettingsActionButton { text: "Обновить"; implicitHeight: 30; font.pixelSize: 11; enabled: !SystemSettings.busy; onClicked: SystemSettings.refresh() }
+                    SettingsActionButton { text: "Обновить"; implicitHeight: 30; font.pixelSize: 11; enabled: !SystemSettings.busy; onClicked: SystemSettings.refresh(true) }
                 }
             }
         }
@@ -371,45 +369,36 @@ FocusScope {
             }
             Group {
                 heading: "Обои рабочего стола"
-                bounded: true
-                Layout.fillHeight: true
                 visible: !appearance.extras
                 DesktopWallpaperSettings {
-                    Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 0
+                    Layout.fillWidth: true
                     compact: window.height < 900
                 }
             }
-            ScrollView {
-                id: extrasScroll
-                Layout.fillWidth: true; Layout.fillHeight: true
+            ColumnLayout {
+                Layout.fillWidth: true
                 visible: appearance.extras
-                clip: true
-                contentWidth: availableWidth
-                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                ColumnLayout {
-                    width: extrasScroll.availableWidth
-                    spacing: 16
-                    Group {
-                        heading: "Наше оформление"
-                        UiText { text: "Mocha / Mauve"; font.pixelSize: 22; font.weight: Font.DemiBold; color: Theme.accent }
-                        UiText { text: "Noto Sans · матовые поверхности · мелкое статичное зерно"; font.pixelSize: 12; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        RowLayout {
-                            spacing: 8
-                            Repeater { model: [Theme.surface, Theme.raised, Theme.hover, Theme.accent, Theme.ink]; Rectangle { required property color modelData; width: 36; height: 26; radius: 7; color: modelData; border.width: 1; border.color: Theme.line } }
-                        }
+                spacing: 16
+                Group {
+                    heading: "Наше оформление"
+                    UiText { text: "Mocha / Mauve"; font.pixelSize: 22; font.weight: Font.DemiBold; color: Theme.accent }
+                    UiText { text: "Noto Sans · матовые поверхности · мелкое статичное зерно"; font.pixelSize: 12; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    RowLayout {
+                        spacing: 8
+                        Repeater { model: [Theme.surface, Theme.raised, Theme.hover, Theme.accent, Theme.ink]; Rectangle { required property color modelData; width: 36; height: 26; radius: 7; color: modelData; border.width: 1; border.color: Theme.line } }
                     }
-                    Group {
-                        heading: "Обои, эффекты и виджеты"
-                        Repeater {
-                            model: Quickshell.screens
-                            SettingsRow {
-                                id: appearanceRow
-                                required property var modelData
-                                label: modelData.name
-                                description: modelData.width + " × " + modelData.height
-                                SettingsActionButton { text: "Обои и виджеты"; onClicked: { const name = appearanceRow.modelData.name; SystemSettings.close(); Wallpapers.toggle(name); } }
-                                SettingsActionButton { text: "Эффекты"; onClicked: { const name = appearanceRow.modelData.name; SystemSettings.close(); ScreenShaders.toggle(name); } }
-                            }
+                }
+                Group {
+                    heading: "Обои, эффекты и виджеты"
+                    Repeater {
+                        model: Quickshell.screens
+                        SettingsRow {
+                            id: appearanceRow
+                            required property var modelData
+                            label: modelData.name
+                            description: modelData.width + " × " + modelData.height
+                            SettingsActionButton { text: "Обои и виджеты"; onClicked: { const name = appearanceRow.modelData.name; SystemSettings.close(); Wallpapers.toggle(name); } }
+                            SettingsActionButton { text: "Эффекты"; onClicked: { const name = appearanceRow.modelData.name; SystemSettings.close(); ScreenShaders.toggle(name); } }
                         }
                     }
                 }

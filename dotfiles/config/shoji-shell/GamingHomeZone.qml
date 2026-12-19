@@ -8,7 +8,7 @@ Item {
     id: root
     required property var shell
     implicitWidth: 1468
-    implicitHeight: 420
+    implicitHeight: 548
     width: implicitWidth
     height: implicitHeight
     SystemClock { id: clock; precision: SystemClock.Seconds }
@@ -22,16 +22,21 @@ Item {
         if (id === "cpu") return stats.cpu;
         if (id === "gpu") return stats.gpu ? stats.gpu.load : null;
         if (id === "ram") return stats.ramTotal ? stats.ramUsed / stats.ramTotal * 100 : null;
-        return stats.gpu && stats.gpu.total ? stats.gpu.used / stats.gpu.total * 100 : null;
+        if (stats.gpu && stats.gpu.total > 0) return stats.gpu.used / stats.gpu.total * 100;
+        return stats.gpu && stats.ramTotal ? stats.ramUsed / stats.ramTotal * 100 : null;
     }
     function metricDetail(id) {
         if (id === "cpu") return typeof stats.cpuTemperature === "number"
             ? Math.round(stats.cpuTemperature) + " °C" : "Процессор";
-        if (id === "gpu") return stats.gpu ? stats.gpu.temperature + " °C" : "Видеокарта";
+        if (id === "gpu") return stats.gpu
+            ? (typeof stats.gpu.temperature === "number" ? stats.gpu.temperature + " °C"
+                : typeof stats.gpu.freqMhz === "number" ? stats.gpu.freqMhz + " MHz" : "Встроенная")
+            : "Видеокарта";
         if (id === "ram") return stats.ramTotal ? (stats.ramUsed / 1073741824).toFixed(1)
             + " / " + (stats.ramTotal / 1073741824).toFixed(0) + " GiB" : "Память";
-        return stats.gpu ? (stats.gpu.used / 1024).toFixed(1)
-            + " / " + (stats.gpu.total / 1024).toFixed(0) + " GiB" : "Видеопамять";
+        return stats.gpu && typeof stats.gpu.used === "number" && stats.gpu.total > 0
+            ? (stats.gpu.used / 1024).toFixed(1) + " / " + (stats.gpu.total / 1024).toFixed(0) + " GiB"
+            : (stats.gpu ? (typeof stats.gpu.freqMhz === "number" ? "Общая RAM · " + stats.gpu.freqMhz + " MHz" : "Общая RAM") : "Видеопамять");
     }
 
     Item {
@@ -57,13 +62,13 @@ Item {
                         id: hours
                         text: Qt.formatDateTime(clock.date, "hh:mm")
                         color: "white"; font.family: Theme.font
-                        font.pixelSize: 144; font.weight: Font.Light
+                        font.pixelSize: 144; font.weight: Font.DemiBold
                     }
                     Text {
                         y: hours.height - height - 16
                         text: Qt.formatDateTime(clock.date, ":ss")
                         color: Theme.ink; font.family: Theme.font
-                        font.pixelSize: 56; font.weight: Font.Light
+                        font.pixelSize: 56; font.weight: Font.Medium
                     }
                 }
             }
@@ -82,7 +87,7 @@ Item {
         Image {
             id: artwork
             anchors.fill: parent
-            source: root.game.art || ""
+            source: root.game.art || Qt.resolvedUrl("assets/home-artwork.jpg")
             asynchronous: true
             sourceSize: Qt.size(640, 360)
             fillMode: root.game.artKind === "logo" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
@@ -177,10 +182,13 @@ Item {
     }
     GamingProcessList {
         id: processList
-        x: 1068; y: (root.height - height) / 2; width: 400; height: implicitHeight
+        x: 1068; y: 0; width: 400; height: 420
         processes: root.stats.processes || ({})
         gameAppId: String(root.game.appId || "")
         gameName: root.game.name || ""
         gameArtwork: root.game.art || ""
+    }
+    GamingMusicBar {
+        x: 724; y: 436; width: 744; height: 112
     }
 }

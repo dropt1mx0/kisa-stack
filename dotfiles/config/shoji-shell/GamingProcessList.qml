@@ -10,8 +10,7 @@ WidgetSurface {
     property string gameName: ""
     property url gameArtwork: ""
     readonly property var rows: processes.ranked || []
-    implicitWidth: 400; implicitHeight: 352
-    border.color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.14)
+    implicitWidth: 400; implicitHeight: 420
 
     function iconFor(value) {
         if (value.appId) {
@@ -21,7 +20,9 @@ WidgetSurface {
         }
         const aliases = { brave: "brave-browser", ghostty: "com.mitchellh.ghostty",
             quickshell: "org.quickshell", telegram: "org.telegram.desktop", obs: "com.obsproject.Studio",
-            codex: "codex-desktop", chrome: "google-chrome", chromium: "chromium" };
+            codex: "codex-desktop", chrome: "google-chrome", chromium: "chromium",
+            "youtube music": "com.github.th-ch.youtube-music", antigravity: "antigravity",
+            blender: "blender", foot: "foot" };
         const entry = Dock.lookup(aliases[value.key] || value.name);
         if (entry && entry.icon) return Dock.iconFor(entry, value.name);
         if (value.icon && value.icon !== "applications" && value.icon !== "home-gpu")
@@ -35,11 +36,6 @@ WidgetSurface {
     UiText { x: 318; y: 16; width: 66; text: "RAM"; font.pixelSize: 9; color: Theme.ink; horizontalAlignment: Text.AlignRight }
     Column {
         x: 16; y: 43; width: parent.width - 32
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            shadowEnabled: true; shadowColor: "#080810"; shadowOpacity: 1
-            shadowVerticalOffset: 1; shadowBlur: 0.5; blurMax: 6
-        }
         Repeater {
             model: root.rows
             Item {

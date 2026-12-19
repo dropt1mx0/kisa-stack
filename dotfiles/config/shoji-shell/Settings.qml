@@ -8,7 +8,9 @@ Singleton {
     readonly property string lilygoFeed: Quickshell.env("SHOJI_LILYGO_FEED") || ""
     function enabled(id) {
         if (id === "lilygo") return lilygoFeed.startsWith("/");
-        if (["github", "vast", "limits", "sessions", "hermes", "weather", "voice"].includes(id))
+        if (["limits", "sessions", "weather"].includes(id))
+            return Quickshell.env("SHOJI_ENABLE_" + id.toUpperCase()) !== "0";
+        if (["github", "vast", "hermes", "voice"].includes(id))
             return Quickshell.env("SHOJI_ENABLE_" + id.toUpperCase()) === "1";
         return true;
     }

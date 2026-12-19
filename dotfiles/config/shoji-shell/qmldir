@@ -84,5 +84,6 @@ HomeSystemCard 1.0 HomeSystemCard.qml
 HomeAccounts 1.0 HomeAccounts.qml
 HomeZonePreview 1.0 HomeZonePreview.qml
 GamingHomeZone 1.0 GamingHomeZone.qml
+GamingMusicBar 1.0 GamingMusicBar.qml
 GamingHomeZonePreview 1.0 GamingHomeZonePreview.qml
 GamingProcessList 1.0 GamingProcessList.qml

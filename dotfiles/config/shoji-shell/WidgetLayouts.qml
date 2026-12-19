@@ -31,6 +31,7 @@ Singleton {
         { id: "default", name: "Текущая раскладка", widgets: {
             limits: { output: "primary", horizontal: "left", vertical: "top", x: 16, y: 68 },
             sessions: { output: "primary", horizontal: "left", vertical: "center", x: 16, y: 0 },
+            weather: { output: "primary", horizontal: "center", vertical: "top", x: 0, y: 68 },
             neko: { output: "primary", horizontal: "right", vertical: "bottom", x: 314, y: 16 },
             github: { output: "primary", horizontal: "right", vertical: "top", x: 16, y: 68 },
             profile: { output: "primary", horizontal: "right", vertical: "center", x: 16, y: 0 },

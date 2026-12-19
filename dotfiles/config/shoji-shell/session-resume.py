@@ -161,7 +161,7 @@ def self_check():
 
 
 if __name__ == "__main__":
-    if "--self-check" not in sys.argv and os.environ.get("SHOJI_ENABLE_SESSIONS") != "1":
+    if "--self-check" not in sys.argv and os.environ.get("SHOJI_ENABLE_SESSIONS") == "0":
         sys.exit("Session integration is disabled; opt in locally first")
     if "--self-check" in sys.argv:
         self_check()
