@@ -147,6 +147,22 @@ Scope {
             width: workspaceRow.width + 16
             color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.54)
             border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
+            WheelHandler {
+                property double lastStepAt: 0
+                onWheel: event => {
+                    const now = Date.now();
+                    if (now - lastStepAt < 90) return;
+                    const list = screenShell.workspaces;
+                    if (!list || list.length < 2) return;
+                    const delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
+                    if (delta === 0) return;
+                    lastStepAt = now;
+                    const current = Math.max(0, list.findIndex(ws => ws.active));
+                    const step = delta > 0 ? -1 : 1;
+                    const next = Math.max(0, Math.min(list.length - 1, current + step));
+                    if (next !== current && list[next]) list[next].activate();
+                }
+            }
             Row {
                 id: workspaceRow
                 anchors.centerIn: parent; spacing: 2
