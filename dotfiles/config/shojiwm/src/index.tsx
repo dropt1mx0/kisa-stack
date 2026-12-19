@@ -834,6 +834,20 @@ const isChromiumFamily = (appId: string): boolean => {
   );
 };
 
+const isBrowserWindow = (window: WaylandWindow): boolean => {
+  const id = (window.appId() ?? "").toLowerCase();
+  return (
+    id.includes("chrome") ||
+    id.includes("chromium") ||
+    id.includes("brave") ||
+    id.includes("firefox") ||
+    id.includes("vivaldi") ||
+    id.includes("edge") ||
+    id.includes("opera") ||
+    id.includes("zen")
+  );
+};
+
 // GTK3 tooltips (waybar) declare their whole rect opaque despite transparent
 // rounded corners, which paints the corners as a solid fill and culls the
 // behind-blur. Ignore the declaration for layer-shell popups.
@@ -846,7 +860,8 @@ COMPOSITOR.rendering.surfacePolicy = (surface) => {
     if (
       !window.state[WINDOW_STATE_FULLSCREEN]() &&
       !window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() &&
-      !isGameWindow(window)
+      !isGameWindow(window) &&
+      !isBrowserWindow(window)
     ) {
       return { opaqueRegion: "ignore" };
     }
@@ -1213,7 +1228,8 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
     if (
       window.state[WINDOW_STATE_FULLSCREEN]() ||
       window.state[WINDOW_STATE_FULLSCREEN_WITH_CHROME]() ||
-      isGameWindow(window)
+      isGameWindow(window) ||
+      isBrowserWindow(window)
     ) {
       return base;
     }
