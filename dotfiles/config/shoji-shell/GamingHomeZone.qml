@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
@@ -39,8 +40,23 @@ Item {
             : (stats.gpu ? (typeof stats.gpu.freqMhz === "number" ? "Общая RAM · " + stats.gpu.freqMhz + " MHz" : "Общая RAM") : "Видеопамять");
     }
 
+    FileDialog {
+        id: photoPicker
+        title: "Выбрать фото для виджета"
+        nameFilters: ["Изображения (*.png *.jpg *.jpeg *.webp *.bmp *.avif)"]
+        onAccepted: WidgetPrefs.setCustomPhoto(selectedFile.toString())
+    }
+
     Item {
-        width: 700; height: root.height
+        id: clockCard
+        width: WidgetPrefs.widthFor("gaming-clock", 700)
+        height: WidgetPrefs.heightFor("gaming-clock", 420)
+        WidgetResizeHandle {
+            widgetId: "gaming-clock"
+            targetItem: clockCard
+            minWidth: 360; minHeight: 200
+            defaultWidth: 700; defaultHeight: 420
+        }
         Accessible.role: Accessible.Clock
         Accessible.name: Qt.formatDateTime(clock.date, "hh:mm:ss") + ", "
             + clock.date.toLocaleDateString(Qt.locale("ru_RU"), "dddd, d MMMM yyyy")
@@ -81,16 +97,51 @@ Item {
         }
     }
     ClippingRectangle {
-        x: 724; width: 320; height: 180
+        id: artworkCard
+        x: 724
+        width: WidgetPrefs.widthFor("gaming-artwork", 320)
+        height: WidgetPrefs.heightFor("gaming-artwork", 180)
         radius: 10
         color: Qt.darker(Theme.surface, 1.12)
         Image {
             id: artwork
             anchors.fill: parent
-            source: root.game.art || Qt.resolvedUrl("assets/home-artwork.jpg")
+            source: root.game.art || WidgetPrefs.customPhoto || Qt.resolvedUrl("assets/home-artwork.jpg")
             asynchronous: true
             sourceSize: Qt.size(640, 360)
             fillMode: root.game.artKind === "logo" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+        }
+        MouseArea {
+            id: artworkHover
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton) WidgetPrefs.setCustomPhoto("");
+                else photoPicker.open();
+            }
+        }
+        Rectangle {
+            anchors { left: parent.left; bottom: parent.bottom; margins: 10 }
+            width: photoLabel.implicitWidth + 16; height: 26; radius: 13
+            color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.72)
+            border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.24)
+            opacity: artworkHover.containsMouse ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 150 } }
+            UiText {
+                id: photoLabel
+                anchors.centerIn: parent
+                text: WidgetPrefs.customPhoto ? "Сменить фото (ПКМ — сброс)" : "Выбрать фото"
+                font.pixelSize: 10
+                color: Theme.ink
+            }
+        }
+        WidgetResizeHandle {
+            widgetId: "gaming-artwork"
+            targetItem: artworkCard
+            minWidth: 160; minHeight: 100
+            defaultWidth: 320; defaultHeight: 180
         }
         Rectangle {
             anchors.fill: parent
@@ -147,7 +198,14 @@ Item {
             readonly property bool known: typeof value === "number" && isFinite(value)
             x: 724 + (index % 2) * 166
             y: 192 + Math.floor(index / 2) * 120
-            width: 154; height: 108
+            width: WidgetPrefs.widthFor("gaming-" + modelData.id, 154)
+            height: WidgetPrefs.heightFor("gaming-" + modelData.id, 108)
+            WidgetResizeHandle {
+                widgetId: "gaming-" + metric.modelData.id
+                targetItem: metric
+                minWidth: 110; minHeight: 84
+                defaultWidth: 154; defaultHeight: 108
+            }
             PanelIcon {
                 x: 14; y: 12; width: 20; height: 20
                 name: metric.modelData.icon; tint: metric.modelData.accent
@@ -182,13 +240,30 @@ Item {
     }
     GamingProcessList {
         id: processList
-        x: 1068; y: 0; width: 400; height: 420
+        x: 1068; y: 0
+        width: WidgetPrefs.widthFor("gaming-processes", 400)
+        height: WidgetPrefs.heightFor("gaming-processes", 420)
         processes: root.stats.processes || ({})
         gameAppId: String(root.game.appId || "")
         gameName: root.game.name || ""
         gameArtwork: root.game.art || ""
+        WidgetResizeHandle {
+            widgetId: "gaming-processes"
+            targetItem: processList
+            minWidth: 260; minHeight: 180
+            defaultWidth: 400; defaultHeight: 420
+        }
     }
     GamingMusicBar {
-        x: 724; y: 436; width: 744; height: 112
+        id: musicBar
+        x: 724; y: 436
+        width: WidgetPrefs.widthFor("gaming-music", 744)
+        height: WidgetPrefs.heightFor("gaming-music", 112)
+        WidgetResizeHandle {
+            widgetId: "gaming-music"
+            targetItem: musicBar
+            minWidth: 360; minHeight: 86
+            defaultWidth: 744; defaultHeight: 112
+        }
     }
 }

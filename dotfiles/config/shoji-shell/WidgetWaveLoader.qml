@@ -15,6 +15,10 @@ Loader {
     readonly property var placement: WidgetLayouts.placement(widgetId,
         beforeVisible && !(transition.transitioning && relocating)
             ? transition.displayedLayoutId : transition.transitionLayoutId)
+    readonly property real defaultWidth: item ? item.implicitWidth : 0
+    readonly property real defaultHeight: item ? item.implicitHeight : 0
+    width: widgetId === "home" || widgetId === "gaming-home" ? defaultWidth : WidgetPrefs.widthFor("widget-" + widgetId, defaultWidth)
+    height: widgetId === "home" || widgetId === "gaming-home" ? defaultHeight : WidgetPrefs.heightFor("widget-" + widgetId, defaultHeight)
     x: WidgetLayouts.horizontalPosition(placement, output.width, width)
     y: WidgetLayouts.verticalPosition(placement, output.height, height)
     active: Wallpapers.ready && transition.hasWallpaper && fits && (beforeVisible || afterVisible)
@@ -40,5 +44,12 @@ Loader {
         captureOrigin: Qt.vector2d(root.x, root.y)
         x: frozenOrigin.x; y: frozenOrigin.y
         width: frozenSize.width; height: frozenSize.height
+    }
+    WidgetResizeHandle {
+        widgetId: "widget-" + root.widgetId
+        targetItem: root
+        defaultWidth: root.defaultWidth
+        defaultHeight: root.defaultHeight
+        visible: !!root.item && root.widgetId !== "home" && root.widgetId !== "gaming-home"
     }
 }
