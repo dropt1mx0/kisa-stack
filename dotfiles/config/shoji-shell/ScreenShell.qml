@@ -428,7 +428,7 @@ Scope {
         screen: screenShell.output
         anchors.bottom: true
         implicitWidth: Math.min(screenShell.output.width - 32, Dock.entries.length * 52 + 76)
-        implicitHeight: 96
+        implicitHeight: 116
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -474,10 +474,22 @@ Scope {
                 anchors { fill: parent; margins: 6 }
                 spacing: 6
                 ActionButton {
+                    id: launcherButton
                     icon.source: Qt.resolvedUrl("icons/applications.svg"); hint: "Все приложения"
                     icon.width: 24; icon.height: 24; padding: 9
                     Layout.preferredWidth: 42; Layout.preferredHeight: 42
                     onClicked: Quickshell.execDetached([Settings.configHome + "/shojiwm/scripts/launcher"])
+                    Rectangle {
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: 10 }
+                        width: launcherTip.implicitWidth + 16; height: 24; radius: 12
+                        color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.78)
+                        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.24)
+                        opacity: launcherButton.hovered ? 1 : 0
+                        scale: launcherButton.hovered ? 1.0 : 0.92
+                        Behavior on opacity { NumberAnimation { duration: 140 } }
+                        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        UiText { id: launcherTip; anchors.centerIn: parent; text: "Launcher"; font.pixelSize: 11; color: Theme.ink }
+                    }
                 }
                 Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 24; color: Qt.rgba(1, 1, 1, 0.18) }
                 ListView {
@@ -534,6 +546,17 @@ Scope {
                                 source: app.modelData.icon
                                 sourceSize { width: 32; height: 32 }
                                 fillMode: Image.PreserveAspectFit
+                            }
+                            Rectangle {
+                                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: 10 }
+                                width: appTip.implicitWidth + 16; height: 24; radius: 12
+                                color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.78)
+                                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.24)
+                                opacity: appButton.hovered ? 1 : 0
+                                scale: appButton.hovered ? 1.0 : 0.92
+                                Behavior on opacity { NumberAnimation { duration: 140 } }
+                                Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                UiText { id: appTip; anchors.centerIn: parent; text: app.modelData.name; font.pixelSize: 11; color: Theme.ink }
                             }
                             padding: 5
                             onClicked: Dock.activate(app.modelData)
