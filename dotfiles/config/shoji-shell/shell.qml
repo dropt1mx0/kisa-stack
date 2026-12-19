@@ -144,7 +144,7 @@ ShellRoot {
         placement: WidgetLayouts.placement("hermes")
     }
     Variants {
-        model: root.primaryOutput ? [root.primaryOutput] : []
+        model: Quickshell.screens
         ScreenShell {
             required property var modelData
             output: modelData
