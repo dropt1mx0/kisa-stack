@@ -45,11 +45,4 @@ Loader {
         x: frozenOrigin.x; y: frozenOrigin.y
         width: frozenSize.width; height: frozenSize.height
     }
-    WidgetResizeHandle {
-        widgetId: "widget-" + root.widgetId
-        targetItem: root
-        defaultWidth: root.defaultWidth
-        defaultHeight: root.defaultHeight
-        visible: !!root.item && root.widgetId !== "home" && root.widgetId !== "gaming-home"
-    }
 }

@@ -240,6 +240,30 @@ Scope {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
             ActionButton {
+                id: widgetStudioButton
+                hint: "Настроить виджеты"
+                height: 34; width: 34
+                padding: 8
+                highlighted: WidgetPrefs.studioOpen
+                contentItem: PanelIcon {
+                    name: "home-settings"
+                    implicitWidth: 17; implicitHeight: 17
+                    tint: widgetStudioButton.highlighted ? Theme.surface : Theme.ink
+                }
+                background: Rectangle {
+                    radius: 17
+                    color: widgetStudioButton.highlighted ? Theme.accent
+                        : widgetStudioButton.hovered ? Theme.hover
+                        : Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.54)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.22)
+                }
+                onClicked: {
+                    if (WidgetPrefs.studioOpen) WidgetPrefs.closeStudio();
+                    else WidgetPrefs.openStudio(screenShell.output.name);
+                }
+            }
+            ActionButton {
                 id: notificationButton
                 shakeOffset: shakeNotifications.offset; shakeAngle: shakeNotifications.angle
                 hint: "Уведомления: " + Notifications.count + (Notifications.quiet ? " · Не беспокоить" : "")

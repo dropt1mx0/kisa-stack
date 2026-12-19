@@ -105,12 +105,6 @@ Item {
         visible: root.showClock
         width: WidgetPrefs.widthFor("gaming-clock", 700)
         height: WidgetPrefs.heightFor("gaming-clock", 420)
-        WidgetResizeHandle {
-            widgetId: "gaming-clock"
-            targetItem: clockCard
-            minWidth: 360; minHeight: 200
-            defaultWidth: 700; defaultHeight: 420
-        }
         Accessible.role: Accessible.Clock
         Accessible.name: Qt.formatDateTime(clock.date, "hh:mm:ss") + ", "
             + clock.date.toLocaleDateString(Qt.locale("ru_RU"), "dddd, d MMMM yyyy")
@@ -192,12 +186,6 @@ Item {
                 color: Theme.ink
             }
         }
-        WidgetResizeHandle {
-            widgetId: "gaming-artwork"
-            targetItem: artworkCard
-            minWidth: 160; minHeight: 100
-            defaultWidth: 320; defaultHeight: 180
-        }
         Rectangle {
             anchors.fill: parent
             visible: root.hasFps
@@ -250,12 +238,6 @@ Item {
             y: root.metricsTop + (Math.floor(index / 2) === 1 ? root.metricRow0H + 12 : 0)
             width: WidgetPrefs.widthFor("gaming-" + modelData.id, 154)
             height: WidgetPrefs.heightFor("gaming-" + modelData.id, 108)
-            WidgetResizeHandle {
-                widgetId: "gaming-" + metric.modelData.id
-                targetItem: metric
-                minWidth: 110; minHeight: 84
-                defaultWidth: 154; defaultHeight: 108
-            }
             PanelIcon {
                 x: 14; y: 12; width: 20; height: 20
                 name: metric.modelData.icon; tint: metric.modelData.accent
@@ -298,12 +280,6 @@ Item {
         gameAppId: String(root.game.appId || "")
         gameName: root.game.name || ""
         gameArtwork: root.game.art || ""
-        WidgetResizeHandle {
-            widgetId: "gaming-processes"
-            targetItem: processList
-            minWidth: 260; minHeight: 180
-            defaultWidth: 400; defaultHeight: 420
-        }
     }
     GamingMusicBar {
         id: musicBar
@@ -311,23 +287,5 @@ Item {
         x: root.musicX; y: root.musicY
         width: WidgetPrefs.widthFor("gaming-music", 744)
         height: WidgetPrefs.heightFor("gaming-music", 112)
-        WidgetResizeHandle {
-            widgetId: "gaming-music"
-            targetItem: musicBar
-            minWidth: 360; minHeight: 86
-            defaultWidth: 744; defaultHeight: 112
-        }
-    }
-    ActionButton {
-        id: studioGear
-        z: 100
-        anchors { top: parent.top; right: parent.right; margins: 8 }
-        implicitWidth: 32; implicitHeight: 32; padding: 7
-        translucent: true
-        hint: "Настроить виджеты"
-        icon.source: Qt.resolvedUrl("icons/home-settings.svg")
-        opacity: hovered ? 1.0 : 0.65
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-        onClicked: WidgetPrefs.openStudio(root.outputName)
     }
 }
