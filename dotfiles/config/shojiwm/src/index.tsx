@@ -1217,7 +1217,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
     ) {
       return base;
     }
-    return base * (window.isFocused() ? 0.90 : 0.84);
+    return base * (window.isFocused() ? 0.97 : 0.92);
   });
 
   // use less Server-Side Decoration
