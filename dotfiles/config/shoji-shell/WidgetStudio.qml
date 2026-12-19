@@ -15,8 +15,9 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "shoji-widget-studio"
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
+    mask: Region { item: studio.visible ? card : null }
     onVisibleChanged: { if (visible) focusScope.forceActiveFocus(); }
 
     readonly property var widgets: [
@@ -43,37 +44,55 @@ PanelWindow {
         focus: true
         Keys.onEscapePressed: WidgetPrefs.closeStudio()
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: WidgetPrefs.closeStudio()
-        }
-
         WidgetSurface {
             id: card
-            width: Math.min(540, parent.width - 48)
-            height: Math.min(600, parent.height - 96)
-            anchors.centerIn: parent
+            width: Math.min(460, parent.width - 48)
+            height: Math.min(540, parent.height - 110)
+            x: Math.max(16, parent.width - width - 24)
+            y: 72
             radius: 18
-            MouseArea { anchors.fill: parent }
 
             ColumnLayout {
-                anchors { fill: parent; margins: 20 }
-                spacing: 14
+                anchors { fill: parent; margins: 18 }
+                spacing: 12
 
-                RowLayout {
+                Item {
                     Layout.fillWidth: true
-                    PanelIcon { name: "home-settings"; tint: Theme.accent }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        UiText { text: "Рабочее пространство виджетов"; font.pixelSize: 17; font.weight: Font.DemiBold }
-                        UiText { text: "Скрывайте и меняйте размер — остальные подстроятся без наложений"; font.pixelSize: 11; color: Theme.muted }
+                    implicitHeight: headerRow.implicitHeight
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.SizeAllCursor
+                        property point startPos: Qt.point(0, 0)
+                        property real startX: 0
+                        property real startY: 0
+                        onPressed: mouse => {
+                            startPos = mapToGlobal(mouse.x, mouse.y);
+                            startX = card.x;
+                            startY = card.y;
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pressed) return;
+                            const cur = mapToGlobal(mouse.x, mouse.y);
+                            card.x = Math.max(12, Math.min(focusScope.width - card.width - 12, Math.round(startX + cur.x - startPos.x)));
+                            card.y = Math.max(60, Math.min(focusScope.height - card.height - 12, Math.round(startY + cur.y - startPos.y)));
+                        }
                     }
-                    SettingsActionButton {
-                        icon.source: Qt.resolvedUrl("icons/close.svg")
-                        implicitWidth: 32; padding: 7
-                        hint: "Закрыть"
-                        onClicked: WidgetPrefs.closeStudio()
+                    RowLayout {
+                        id: headerRow
+                        anchors.fill: parent
+                        PanelIcon { name: "home-settings"; tint: Theme.accent }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            UiText { text: "Рабочее пространство виджетов"; font.pixelSize: 16; font.weight: Font.DemiBold }
+                            UiText { text: "Перетащите за заголовок · изменения видны сразу"; font.pixelSize: 11; color: Theme.muted }
+                        }
+                        SettingsActionButton {
+                            icon.source: Qt.resolvedUrl("icons/close.svg")
+                            implicitWidth: 32; padding: 7
+                            hint: "Закрыть"
+                            onClicked: WidgetPrefs.closeStudio()
+                        }
                     }
                 }
 
