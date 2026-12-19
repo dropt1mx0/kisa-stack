@@ -458,9 +458,9 @@ Scope {
                         readonly property real cursorDist: dockPill.waveActive ? Math.abs(dockPill.pointerX - centerInPill) : 999
                         readonly property real wave: dockPill.waveActive ? Math.exp(-(cursorDist * cursorDist) / (2 * 62 * 62)) : 0
                         readonly property real signedTilt: dockPill.waveActive ? Math.max(-1, Math.min(1, (centerInPill - dockPill.pointerX) / 62)) : 0
-                        readonly property real targetLift: -wave * 18
-                        readonly property real targetScale: 1.0 + wave * 0.30
-                        readonly property real targetAngle: signedTilt * wave * 12
+                        readonly property real targetLift: -wave * 7
+                        readonly property real targetScale: 1.0 + wave * 0.18
+                        readonly property real targetAngle: signedTilt * wave * 7
 
                         property real waveLift: targetLift
                         property real waveScale: targetScale
