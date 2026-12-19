@@ -7,9 +7,30 @@ Singleton {
     id: root
     property bool loaded: false
     property var sizes: ({})
+    property var hidden: ({})
     property string customPhoto: ""
     property string pendingText: ""
+    property bool studioOpen: false
+    property string studioOutput: ""
 
+    function openStudio(outputName) {
+        studioOutput = outputName || "";
+        studioOpen = true;
+    }
+    function closeStudio() {
+        studioOpen = false;
+    }
+    function isVisible(id) {
+        return hidden[id] !== true;
+    }
+    function setVisible(id, visible) {
+        if (!id) return;
+        const next = Object.assign({}, hidden);
+        if (visible) delete next[id];
+        else next[id] = true;
+        hidden = next;
+        save();
+    }
     function widthFor(id, fallback) {
         const entry = sizes[id];
         return entry && typeof entry.w === "number" && entry.w > 0 ? entry.w : fallback;
@@ -32,6 +53,11 @@ Singleton {
         sizes = next;
         save();
     }
+    function resetAll() {
+        sizes = ({});
+        hidden = ({});
+        save();
+    }
     function setCustomPhoto(url) {
         customPhoto = String(url || "");
         save();
@@ -41,6 +67,7 @@ Singleton {
         pendingText = JSON.stringify({
             version: 1,
             sizes: sizes,
+            hidden: hidden,
             customPhoto: customPhoto
         }, null, 2) + "\n";
         store.setText(pendingText);
@@ -59,6 +86,8 @@ Singleton {
                 if (data && typeof data === "object") {
                     if (data.sizes && typeof data.sizes === "object" && !Array.isArray(data.sizes))
                         root.sizes = data.sizes;
+                    if (data.hidden && typeof data.hidden === "object" && !Array.isArray(data.hidden))
+                        root.hidden = data.hidden;
                     if (typeof data.customPhoto === "string")
                         root.customPhoto = data.customPhoto;
                 }

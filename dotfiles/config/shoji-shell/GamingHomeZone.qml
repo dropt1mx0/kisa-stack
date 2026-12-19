@@ -8,8 +8,61 @@ import Quickshell.Widgets
 Item {
     id: root
     required property var shell
-    implicitWidth: 1468
-    implicitHeight: 548
+    property string outputName: ""
+
+    readonly property bool showClock: WidgetPrefs.isVisible("gaming-clock")
+    readonly property bool showArtwork: WidgetPrefs.isVisible("gaming-artwork")
+    readonly property bool showProc: WidgetPrefs.isVisible("gaming-processes")
+    readonly property bool showMusic: WidgetPrefs.isVisible("gaming-music")
+    readonly property var metricDefs: [
+        { id: "cpu", label: "CPU", icon: "home-cpu", accent: "#f5c2e7" },
+        { id: "gpu", label: "GPU", icon: "home-gpu", accent: "#fab387" },
+        { id: "ram", label: "RAM", icon: "home-memory", accent: "#89b4fa" },
+        { id: "vram", label: "VRAM", icon: "home-vram", accent: Theme.accent }
+    ]
+    readonly property var visibleMetrics: metricDefs.filter(m => WidgetPrefs.isVisible("gaming-" + m.id))
+    readonly property real metricCol0W: Math.max(
+        visibleMetrics.length > 0 ? WidgetPrefs.widthFor("gaming-" + visibleMetrics[0].id, 154) : 0,
+        visibleMetrics.length > 2 ? WidgetPrefs.widthFor("gaming-" + visibleMetrics[2].id, 154) : 0
+    )
+    readonly property real metricCol1W: Math.max(
+        visibleMetrics.length > 1 ? WidgetPrefs.widthFor("gaming-" + visibleMetrics[1].id, 154) : 0,
+        visibleMetrics.length > 3 ? WidgetPrefs.widthFor("gaming-" + visibleMetrics[3].id, 154) : 0
+    )
+    readonly property real metricRow0H: Math.max(
+        visibleMetrics.length > 0 ? WidgetPrefs.heightFor("gaming-" + visibleMetrics[0].id, 108) : 0,
+        visibleMetrics.length > 1 ? WidgetPrefs.heightFor("gaming-" + visibleMetrics[1].id, 108) : 0
+    )
+    readonly property real metricRow1H: Math.max(
+        visibleMetrics.length > 2 ? WidgetPrefs.heightFor("gaming-" + visibleMetrics[2].id, 108) : 0,
+        visibleMetrics.length > 3 ? WidgetPrefs.heightFor("gaming-" + visibleMetrics[3].id, 108) : 0
+    )
+    readonly property real metricsGridW: visibleMetrics.length === 0 ? 0
+        : (visibleMetrics.length === 1 ? metricCol0W : metricCol0W + 12 + metricCol1W)
+    readonly property real metricsGridH: visibleMetrics.length === 0 ? 0
+        : (visibleMetrics.length <= 2 ? metricRow0H : metricRow0H + 12 + metricRow1H)
+
+    readonly property real middleX: showClock ? clockCard.width + 24 : 0
+    readonly property real middleW: Math.max(showArtwork ? artworkCard.width : 0, metricsGridW)
+    readonly property real hasMiddle: showArtwork || visibleMetrics.length > 0
+    readonly property real metricsTop: showArtwork ? artworkCard.height + 12 : 0
+    readonly property real middleH: metricsTop + metricsGridH
+    readonly property real procX: middleX + (hasMiddle ? middleW + 24 : 0)
+    readonly property real topRowW: Math.max(
+        showClock ? clockCard.width : 0,
+        hasMiddle ? middleX + middleW : 0,
+        showProc ? procX + processList.width : 0
+    )
+    readonly property real topRowH: Math.max(
+        showClock ? clockCard.height : 0,
+        hasMiddle ? middleH : 0,
+        showProc ? processList.height : 0
+    )
+    readonly property real musicX: hasMiddle ? middleX : 0
+    readonly property real musicY: Math.max(hasMiddle ? middleH : 0, showProc ? processList.height : 0) + 16
+
+    implicitWidth: Math.max(320, topRowW, showMusic ? musicX + musicBar.width : 0)
+    implicitHeight: Math.max(120, topRowH, showMusic ? musicY + musicBar.height : 0)
     width: implicitWidth
     height: implicitHeight
     SystemClock { id: clock; precision: SystemClock.Seconds }
@@ -49,6 +102,7 @@ Item {
 
     Item {
         id: clockCard
+        visible: root.showClock
         width: WidgetPrefs.widthFor("gaming-clock", 700)
         height: WidgetPrefs.heightFor("gaming-clock", 420)
         WidgetResizeHandle {
@@ -98,7 +152,8 @@ Item {
     }
     ClippingRectangle {
         id: artworkCard
-        x: 724
+        visible: root.showArtwork
+        x: root.middleX
         width: WidgetPrefs.widthFor("gaming-artwork", 320)
         height: WidgetPrefs.heightFor("gaming-artwork", 180)
         radius: 10
@@ -184,20 +239,15 @@ Item {
             + (root.hasFps ? Math.round(root.game.fps) + " FPS" : "нет данных FPS")
     }
     Repeater {
-        model: [
-            { id: "cpu", label: "CPU", icon: "home-cpu", accent: "#f5c2e7" },
-            { id: "gpu", label: "GPU", icon: "home-gpu", accent: "#fab387" },
-            { id: "ram", label: "RAM", icon: "home-memory", accent: "#89b4fa" },
-            { id: "vram", label: "VRAM", icon: "home-vram", accent: Theme.accent }
-        ]
+        model: root.visibleMetrics
         WidgetSurface {
             id: metric
             required property int index
             required property var modelData
             readonly property var value: root.metricValue(modelData.id)
             readonly property bool known: typeof value === "number" && isFinite(value)
-            x: 724 + (index % 2) * 166
-            y: 192 + Math.floor(index / 2) * 120
+            x: root.middleX + (index % 2 === 1 ? root.metricCol0W + 12 : 0)
+            y: root.metricsTop + (Math.floor(index / 2) === 1 ? root.metricRow0H + 12 : 0)
             width: WidgetPrefs.widthFor("gaming-" + modelData.id, 154)
             height: WidgetPrefs.heightFor("gaming-" + modelData.id, 108)
             WidgetResizeHandle {
@@ -240,7 +290,8 @@ Item {
     }
     GamingProcessList {
         id: processList
-        x: 1068; y: 0
+        visible: root.showProc
+        x: root.procX; y: 0
         width: WidgetPrefs.widthFor("gaming-processes", 400)
         height: WidgetPrefs.heightFor("gaming-processes", 420)
         processes: root.stats.processes || ({})
@@ -256,7 +307,8 @@ Item {
     }
     GamingMusicBar {
         id: musicBar
-        x: 724; y: 436
+        visible: root.showMusic
+        x: root.musicX; y: root.musicY
         width: WidgetPrefs.widthFor("gaming-music", 744)
         height: WidgetPrefs.heightFor("gaming-music", 112)
         WidgetResizeHandle {
@@ -265,5 +317,17 @@ Item {
             minWidth: 360; minHeight: 86
             defaultWidth: 744; defaultHeight: 112
         }
+    }
+    ActionButton {
+        id: studioGear
+        z: 100
+        anchors { top: parent.top; right: parent.right; margins: 8 }
+        implicitWidth: 32; implicitHeight: 32; padding: 7
+        translucent: true
+        hint: "Настроить виджеты"
+        icon.source: Qt.resolvedUrl("icons/home-settings.svg")
+        opacity: hovered ? 1.0 : 0.65
+        Behavior on opacity { NumberAnimation { duration: 150 } }
+        onClicked: WidgetPrefs.openStudio(root.outputName)
     }
 }

@@ -3,6 +3,7 @@ singleton Theme 1.0 Theme.qml
 singleton WidgetPrefs 1.0 WidgetPrefs.qml
 singleton VoiceSystem 1.0 VoiceSystem.qml
 WidgetResizeHandle 1.0 WidgetResizeHandle.qml
+WidgetStudio 1.0 WidgetStudio.qml
 VoiceWidget 1.0 VoiceWidget.qml
 VoiceDesktopWidget 1.0 VoiceDesktopWidget.qml
 HomeStatusIcon 1.0 HomeStatusIcon.qml

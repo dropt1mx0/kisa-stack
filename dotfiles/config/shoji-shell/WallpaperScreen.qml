@@ -88,8 +88,10 @@ Scope {
         WidgetWaveLoader {
             id: gamingHomeLoader
             widgetId: "gaming-home"; output: root.output; transition: wallpaperTransition
-            sourceComponent: GamingHomeZone { shell: root.shell }
-            scale: Math.max(0, Math.min(1, (root.output.width - 32) / 1468, (root.output.height - 152) / 548))
+            sourceComponent: GamingHomeZone { shell: root.shell; outputName: root.output.name }
+            scale: Math.max(0, Math.min(1,
+                (root.output.width - 32) / Math.max(1, gamingHomeLoader.item ? gamingHomeLoader.item.implicitWidth : 1468),
+                (root.output.height - 152) / Math.max(1, gamingHomeLoader.item ? gamingHomeLoader.item.implicitHeight : 548)))
             transformOrigin: Item.Center
         }
         WidgetWaveLoader {
@@ -262,4 +264,5 @@ Scope {
             onTriggered: ScreenShaders.cancel()
         }
     }
+    WidgetStudio { output: root.output }
 }
