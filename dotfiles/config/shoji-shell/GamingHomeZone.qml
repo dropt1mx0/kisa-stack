@@ -15,9 +15,9 @@ Item {
     readonly property bool showProc: WidgetPrefs.isVisible("gaming-processes")
     readonly property bool showMusic: WidgetPrefs.isVisible("gaming-music")
     readonly property var metricDefs: [
-        { id: "cpu", label: "CPU", icon: "home-cpu", accent: "#f5c2e7" },
-        { id: "gpu", label: "GPU", icon: "home-gpu", accent: "#fab387" },
-        { id: "ram", label: "RAM", icon: "home-memory", accent: "#89b4fa" },
+        { id: "cpu", label: "CPU", icon: "home-cpu", accent: "#f5b8d0" },
+        { id: "gpu", label: "GPU", icon: "home-gpu", accent: "#f7c59f" },
+        { id: "ram", label: "RAM", icon: "home-memory", accent: "#e2b6ff" },
         { id: "vram", label: "VRAM", icon: "home-vram", accent: Theme.accent }
     ]
     readonly property var visibleMetrics: metricDefs.filter(m => WidgetPrefs.isVisible("gaming-" + m.id))

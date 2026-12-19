@@ -1083,13 +1083,13 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
   }
 
   const borderColor = window.isFocused((focused) =>
-    focused ? "#e4d4ff99" : "#cdd6f438",
+    focused ? "#f5b8d0aa" : "#f5d0df3d",
   );
   const titlebarBackground = window.isFocused((focused) =>
-    focused ? "#1e1e2ea8" : "#18182588",
+    focused ? "#251b24cc" : "#1d141cb0",
   );
   const titleColor = window.isFocused((focused) =>
-    focused ? "#cdd6f4" : "#a6adc8",
+    focused ? "#fcebf2" : "#ccaebb",
   );
 
   const titlebarStyle: SSDStyle = {
